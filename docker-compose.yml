@@ -39,7 +39,8 @@ services:
     environment:
       DB_HOST: mysql                  
       DB_PORT: 3306
-      PYTHON: python3                 
+      PYTHON: python3
+      TZ: America/Mexico_City         # sin esto Node corre en UTC dentro del contenedor
     ports:
       - "3000:3000"
     volumes:

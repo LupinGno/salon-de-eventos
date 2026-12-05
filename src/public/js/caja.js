@@ -24,6 +24,10 @@
     })
     $('buscar-producto').addEventListener('input', e => { texto = e.target.value.trim().toLowerCase(); filtrar() })
 
+    // En computadora el buscador toma el foco al abrir la caja, para cobrar sin usar el mouse.
+    // En celular y tablet no, porque levantaria el teclado y taparia el catalogo.
+    if (window.matchMedia('(min-width: 992px)').matches) $('buscar-producto').focus()
+
     // Precio de una unidad 
     function precioUnidad(p, u) {
         const tam = p.tamanos.find(t => t.id === u.tamano_id)

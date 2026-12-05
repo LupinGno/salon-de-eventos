@@ -1,7 +1,7 @@
 const bcryptjs = require('bcryptjs')
 const conexion = require('../database/db')
 const { crearToken } = require('./tokenCifrado')
-const { validarUsuario, limpiar } = require('./validaciones')
+const { validarUsuario, validarPasswordNueva, limpiar } = require('./validaciones')
 const { NOMBRE_COOKIE, opcionesCookie } = require('../routes/auth')
 
 const ROL_CLIENTE = 'Cliente'
@@ -130,6 +130,33 @@ exports.registro = async (req, res, next) => {
                 datos: { nombre: req.body.nombre, usuario: req.body.usuario }
             })
         }
+        next(error)
+    }
+}
+
+// Mi cuenta
+exports.vistaCuenta = (req, res) => {
+    res.render('cuenta', { errores: [], alerta: null })
+}
+
+exports.cambiarPassword = async (req, res, next) => {
+    try {
+        const { errores, actual, password } = validarPasswordNueva(req.body)
+        if (errores.length) return res.status(400).render('cuenta', { errores, alerta: null })
+
+        const [[fila]] = await conexion.query('SELECT password FROM usuarios WHERE id = ?', [req.usuario.id])
+        if (!fila || !await bcryptjs.compare(actual, fila.password)) {
+            return res.status(400).render('cuenta', { errores: ['Tu contraseña actual no es correcta.'], alerta: null })
+        }
+
+        const hash = await bcryptjs.hash(password, COSTO_BCRYPT)
+        await conexion.query('UPDATE usuarios SET password = ? WHERE id = ?', [hash, req.usuario.id])
+
+        return res.render('cuenta', {
+            errores: [],
+            alerta: { titulo: 'Contraseña cambiada', mensaje: 'Usa la nueva la próxima vez que inicies sesión.', icono: 'success' }
+        })
+    } catch (error) {
         next(error)
     }
 }

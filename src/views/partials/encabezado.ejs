@@ -11,9 +11,9 @@
         <i class="bi bi-balloon-heart-fill"></i> Salón de Eventos y Snacks
     </a>
     <div class="d-flex align-items-center gap-2 px-3">
-        <span class="text-white-50 small d-none d-sm-inline">
+        <a href="/cuenta" class="text-white-50 small d-none d-sm-inline text-decoration-none" title="Mi cuenta">
             <i class="bi bi-person-circle"></i> <%= usuario.nombre %>
-        </span>
+        </a>
         <span class="badge rounded-pill text-bg-light"><%= usuario.rol %></span>
         <a href="/logout" class="btn btn-sm btn-outline-light"><i class="bi bi-box-arrow-right"></i> Salir</a>
         <button class="btn btn-sm btn-outline-light d-md-none" type="button" data-bs-toggle="offcanvas"
@@ -52,6 +52,11 @@
                     </ul>
                     <hr class="my-3">
                     <ul class="nav flex-column mb-3">
+                        <li class="nav-item">
+                            <a class="nav-link d-flex align-items-center gap-2 <%= rutaActual.startsWith('/cuenta') ? 'active' : '' %>" href="/cuenta">
+                                <i class="bi bi-person-gear"></i> Mi cuenta
+                            </a>
+                        </li>
                         <li class="nav-item">
                             <a class="nav-link d-flex align-items-center gap-2" href="/logout">
                                 <i class="bi bi-door-closed"></i> Cerrar sesión

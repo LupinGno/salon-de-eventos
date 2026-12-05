@@ -2,3 +2,4 @@ node_modules
 src/env/.env
 src/public/uploads/
 __pycache__/
+base_de_datos/respaldos/

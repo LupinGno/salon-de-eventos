@@ -7,7 +7,7 @@
   --agua-oscuro: #0d6fa8;
   --pasto: #7cc843;
   --pasto-oscuro: #4f9a24;
-  --vidrio: rgba(255, 255, 255, .62);
+  --vidrio: rgba(255, 255, 255, .72);  
   --vidrio-borde: rgba(255, 255, 255, .85);
   --sombra-suave: 0 8px 24px rgba(13, 111, 168, .18);
   --texto: #123a52;
@@ -24,7 +24,7 @@
 
 html, body { min-height: 100%; }
 
-/* ===== Fondo de cielo con colina de pasto ===== */
+/*  Fondo de cielo con colina de pasto */
 .fondo-cielo,
 .pantalla-acceso {
   min-height: 100vh;
@@ -34,7 +34,7 @@ html, body { min-height: 100%; }
     radial-gradient(ellipse 45% 25% at 78% 22%, rgba(255, 255, 255, .7), transparent 70%),
     linear-gradient(180deg, var(--cielo-3) 0%, var(--cielo-2) 45%, var(--cielo-1) 100%);
   background-attachment: fixed;
-  isolation: isolate;          /* el fondo decorativo queda detrás del contenido */
+  isolation: isolate;         
   overflow-x: hidden;
 }
 
@@ -57,7 +57,7 @@ html, body { min-height: 100%; }
 }
 .fondo-cielo::after { opacity: .55; }
 
-/* ===== Burbujas ===== */
+/* Burbujas */
 .burbujas { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
 .burbujas span {
   position: absolute;
@@ -89,7 +89,7 @@ html, body { min-height: 100%; }
   .burbujas span { animation: none; display: none; }
 }
 
-/* ===== Vidrio esmerilado ===== */
+/* Vidrio esmerilado  */
 .vidrio,
 .pantalla-acceso .card,
 .fondo-cielo main .card {
@@ -101,7 +101,7 @@ html, body { min-height: 100%; }
   border-radius: 1.25rem !important;
 }
 
-/* ===== Botones brillantes tipo "gel" ===== */
+/* Botones brillantes tipo "gel" */
 .btn-marca {
   --bs-btn-color: #fff;
   --bs-btn-hover-color: #fff;
@@ -145,7 +145,7 @@ html, body { min-height: 100%; }
 .link-marca { color: var(--agua-oscuro); }
 .link-marca:hover { color: var(--agua); }
 
-/* ===== Login y registro ===== */
+/*  Login y registro */
 .form-acceso { max-width: 430px; padding: 1rem; }
 .form-acceso-ancho { max-width: 520px; }
 
@@ -182,7 +182,7 @@ html, body { min-height: 100%; }
 }
 .form-check-input:checked { background-color: var(--pasto-oscuro); border-color: var(--pasto-oscuro); }
 
-/* ===== Barra superior: agua brillante ===== */
+/*  Barra superior: agua brillante  */
 .navbar.bg-marca {
   background: linear-gradient(180deg, #6fd0f7 0%, var(--agua) 48%, #0f86c4 52%, var(--agua-oscuro) 100%) !important;
   border-bottom: 1px solid rgba(255, 255, 255, .5);
@@ -197,9 +197,7 @@ html, body { min-height: 100%; }
 }
 .navbar .btn-outline-light { border-radius: 999px; background: rgba(255, 255, 255, .15); }
 
-/* ===== Menú lateral de vidrio ===== */
-/* En celular el menú es un panel deslizable (offcanvas); el blur solo se pone
-   en pantalla grande porque backdrop-filter rompería el panel fijo en celular. */
+/*  Menú lateral de vidrio  */
 .sidebar { background: transparent !important; border: 0 !important; }
 @media (max-width: 767.98px) {
   .sidebar .offcanvas-md { background: rgba(236, 248, 255, .97) !important; }
@@ -237,12 +235,12 @@ html, body { min-height: 100%; }
 .sidebar .badge { background: rgba(255, 255, 255, .8) !important; color: var(--agua-oscuro) !important; border: 1px solid rgba(27, 154, 214, .3); }
 .sidebar hr { border-color: rgba(255, 255, 255, .9); opacity: 1; }
 
-/* ===== Encabezados de página ===== */
+/* Encabezados de página  */
 .fondo-cielo main h1 { color: #0b4f78; text-shadow: 0 1px 0 rgba(255, 255, 255, .8); }
 .fondo-cielo main > .border-bottom { border-color: rgba(255, 255, 255, .8) !important; }
 .fondo-cielo .text-body-secondary { color: #3d6a85 !important; }
 
-/* ===== Tarjetas de módulos ===== */
+/*  Tarjetas de módulos */
 .tarjeta-modulo { transition: transform .2s, box-shadow .2s; }
 .tarjeta-modulo:hover {
   transform: translateY(-3px);
@@ -274,7 +272,7 @@ html, body { min-height: 100%; }
 .icono-modulo i { position: relative; }
 .icono-grande { width: 84px; height: 84px; font-size: 2.2rem; }
 
-/* ===== Tablas sobre vidrio ===== */
+/* Tablas sobre vidrio */
 .fondo-cielo .table { --bs-table-bg: transparent; }
 .fondo-cielo .table thead th {
   background: rgba(255, 255, 255, .55);
@@ -284,11 +282,11 @@ html, body { min-height: 100%; }
 .fondo-cielo .table-hover > tbody > tr:hover > * { --bs-table-bg-state: rgba(255, 255, 255, .55); }
 .fondo-cielo code { color: var(--agua-oscuro); }
 
-/* ===== Insignias brillantes ===== */
+/*  Insignias brillantes  */
 .badge.text-bg-success { background: linear-gradient(180deg, #9be060, var(--pasto-oscuro)) !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5); }
 .badge.text-bg-info { background: linear-gradient(180deg, #7fd6f8, var(--agua)) !important; color: #fff !important; }
 
-/* ===== Logo y lema del inicio de sesión ===== */
+/* Logo y lema del inicio de sesión  */
 .logo-aero {
   display: block;
   margin: -.5rem auto 0;
@@ -317,9 +315,7 @@ html, body { min-height: 100%; }
 }
 .eslogan::before, .eslogan::after { content: " ✦ "; color: #f5b301; -webkit-text-fill-color: #f5b301; font-style: normal; }
 
-/* =====================================================================
-   Módulo 1 — Catálogos
-   ===================================================================== */
+/* Catálogos */
 .texto-seccion { color: var(--agua-oscuro); font-weight: 700; letter-spacing: .04em; font-size: .78rem; }
 
 /* Pestañas del catálogo como píldoras de vidrio */
@@ -381,8 +377,7 @@ html, body { min-height: 100%; }
 details > summary { list-style: none; }
 details > summary::-webkit-details-marker { display: none; }
 
-/* ===== Fotos del catálogo =====
-   Las fotos llenan su recuadro (cover); las ilustraciones SVG se muestran completas (contain). */
+
 .miniatura-tabla, .img-producto, .img-menu, .img-galeria, .img-tarjeta, .opcion-imagen .miniatura { object-fit: cover; }
 .img-producto { border-radius: 1.25rem; border: 3px solid rgba(255, 255, 255, .9); width: 100%; max-width: 260px; height: 200px; }
 .img-menu { border-radius: 14px; border: 2px solid rgba(255, 255, 255, .9); box-shadow: 0 3px 8px rgba(13, 111, 168, .2); }
@@ -394,9 +389,7 @@ img[src$=".svg"].img-galeria, img[src$=".svg"].img-tarjeta, .opcion-imagen img[s
 img[src$=".svg"].img-tarjeta { padding: .75rem; }
 img[src$=".svg"].img-producto { border: 0; }
 
-/* =====================================================================
-   Punto de venta (Sprint 4)
-   ===================================================================== */
+/* Punto de venta */
 .tarjeta-pos { cursor: pointer; overflow: hidden; transition: transform .15s ease, box-shadow .15s ease; color: var(--texto); }
 .tarjeta-pos:hover, .tarjeta-pos:focus-visible { transform: translateY(-3px); box-shadow: 0 10px 24px rgba(13, 111, 168, .28) !important; }
 .img-pos { width: 100%; height: 120px; object-fit: cover; display: block; border-bottom: 2px solid rgba(255, 255, 255, .9); }
@@ -406,19 +399,19 @@ img[src$=".svg"].img-pos { object-fit: contain; padding: .5rem; background: line
 .unidad-pos { border: 1px solid rgba(27, 154, 214, .25); border-radius: 1rem; padding: .85rem 1rem; background: rgba(255, 255, 255, .7); }
 .unidad-pos + .unidad-pos { border-top-style: dashed; }
 
-/* Ingrediente móvil: encendido = va incluido; apagado = "sin ..." */
+
 .chip-toggle { border: 1px solid #7fb6d6; background: rgba(255, 255, 255, .85); color: var(--texto); text-decoration: line-through; opacity: .65; }
 .btn-check:checked + .chip-toggle { text-decoration: none; opacity: 1; background: linear-gradient(180deg, #e6f6ff, #bfe6fb); border-color: var(--agua); color: var(--texto); }
 .chip-toggle-extra { border: 1px dashed #84cc16; background: rgba(255, 255, 255, .85); color: #2f4f07; }
 .btn-check:checked + .chip-toggle-extra { background: linear-gradient(180deg, #d9f99d, #a3e635); border-style: solid; color: #2f4f07; font-weight: 600; }
 
-/* Estados de cada artículo (US-29) */
+/* Estados de cada artículo  */
 .estado-entregada { background: #dcfce7; color: #166534; }
 .estado-pendiente, .estado-en_preparacion { background: #fef3c7; color: #92400e; }
 .estado-lista { background: #dbeafe; color: #1e3a8a; }
 .estado-cancelada { background: #fee2e2; color: #991b1b; text-decoration: line-through; }
 
-/* Ticket imprimible (US-28) */
+/* Ticket imprimible  */
 .pagina-ticket { background: #eef6fb; min-height: 100vh; }
 .ticket { width: 80mm; max-width: 100%; margin: 1.5rem auto; background: #fff; padding: 6mm 5mm; font-family: "Consolas", "Courier New", monospace; font-size: 12px; color: #111; box-shadow: 0 6px 18px rgba(0,0,0,.12); }
 .ticket h1 { font-size: 15px; text-align: center; margin: 0; font-family: inherit; }
@@ -435,9 +428,7 @@ img[src$=".svg"].img-pos { object-fit: contain; padding: .5rem; background: line
   @page { size: 80mm auto; margin: 0; }
 }
 
-/* =====================================================================
-   Cocina (adelanto del Módulo 3)
-   ===================================================================== */
+/* Cocina */
 .tarjeta-cocina.primera { outline: 3px solid var(--pasto); outline-offset: -3px; }
 .articulo-cocina { padding: .5rem 0; border-bottom: 1px dashed rgba(27, 154, 214, .3); }
 .articulo-cocina:last-child { border-bottom: 0; }
@@ -445,7 +436,7 @@ img[src$=".svg"].img-pos { object-fit: contain; padding: .5rem; background: line
 .mod-quitar { color: #b91c1c; font-weight: 700; font-size: .85rem; text-transform: uppercase; letter-spacing: .02em; }
 .mod-extra { color: #3f6212; font-weight: 700; font-size: .85rem; }
 
-/* ---------- Sprint 5 y 6: tiempo real (Módulo 3) ---------- */
+
 .estado-conexion { font-weight: 500; padding: .45em .8em; }
 .estado-conexion i { font-size: .55rem; vertical-align: middle; }
 .estado-conexion.en-vivo { background: #dcfce7; color: #166534; }
@@ -468,7 +459,7 @@ img[src$=".svg"].img-pos { object-fit: contain; padding: .5rem; background: line
 }
 .resumen-cocina .badge { padding: .55em .9em; }
 
-/* ---------- Sprint 7: inventario ---------- */
+/* inventario */
 .tarjeta-pos { position: relative; }
 .tarjeta-pos.agotado { opacity: .55; filter: grayscale(.7); cursor: not-allowed; }
 .sello-agotado { position: absolute; top: .5rem; left: .5rem; z-index: 2; }
@@ -476,7 +467,7 @@ img[src$=".svg"].img-pos { object-fit: contain; padding: .5rem; background: line
 .tarjeta-salon.no-disponible { opacity: .7; }
 .img-salon { height: 140px; object-fit: cover; }
 
-/* ---------- Sprint 8: reserva de salones ---------- */
+/* reserva de salones */
 .paso { display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; margin-right: .35rem; border-radius: 50%;
         background: linear-gradient(#5cc4f5, #1b9ad6); color: #fff; font-size: .8rem; box-shadow: inset 0 1px 0 rgba(255,255,255,.6); }
 .tarjeta-eleccion { cursor: pointer; border: 2px solid transparent; transition: border-color .15s, box-shadow .15s; }
@@ -486,7 +477,7 @@ img[src$=".svg"].img-pos { object-fit: contain; padding: .5rem; background: line
 .terminos li { margin-bottom: .35rem; }
 @media (min-width: 1200px) { .resumen-fijo { position: sticky; top: 4.5rem; } }
 
-/* ---------- Sprint 12: cajas y finanzas (Módulo 6) ---------- */
+/*cajas y finanzas  */
 @keyframes destello { from { box-shadow: 0 0 0 .35rem rgba(34, 197, 94, .45); } to { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); } }
 .destello .saldo-caja > div > div { animation: destello 1.2s ease-out; }
 .grafica { position: relative; height: 300px; }
@@ -494,3 +485,36 @@ img[src$=".svg"].img-pos { object-fit: contain; padding: .5rem; background: line
 .verificacion-mal { border-left: 6px solid #ef4444 !important; }
 .agenda-dia { border-left: 4px solid #1b9ad6; padding-left: .75rem; }
 @media (prefers-reduced-motion: reduce) { .destello .saldo-caja > div > div { animation: none; } }
+
+.table td, .table th,
+[data-saldo], .saldo-caja .fs-5,
+.numero-grande, .ticket .fila { font-variant-numeric: tabular-nums; }
+
+@media print {
+  .navbar, .sidebar, .pila-avisos, .no-imprimir,
+  .burbujas, .estado-conexion { display: none !important; }
+
+  .fondo-cielo { background: #fff !important; }
+  .fondo-cielo::after { display: none !important; }
+
+  .fondo-cielo main {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    flex: 0 0 100% !important;
+  }
+  .fondo-cielo main h1 { color: #000 !important; text-shadow: none !important; }
+
+  .vidrio, .fondo-cielo main .card {
+    background: #fff !important;
+    border: 1px solid #bbb !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .fondo-cielo .table thead th { background: #f1f1f1 !important; color: #000 !important; }
+
+  .card, tr { break-inside: avoid; }
+  @page { margin: 12mm; }
+}

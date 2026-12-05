@@ -22,6 +22,8 @@ app.set('views', path.join(__dirname, 'views'))
 
 app.disable('x-powered-by')
 
+const pideJson = req => req.originalUrl.startsWith('/api/') || req.accepts(['html', 'json']) === 'json'
+
 // Archivos estáticos 
 app.use(express.static(path.join(__dirname, 'public')))
 
@@ -36,6 +38,14 @@ app.use('/vendor/chart.js', express.static(path.join(modulos, 'chart.js', 'dist'
 app.use(express.urlencoded({ extended: false }))
 app.use(express.json({ limit: '1mb' }))  
 
+// En Express 5, si el cuerpo no se pudo interpretar (por ejemplo un POST con otro tipo de
+// contenido), req.body queda sin definir y cualquier req.body.campo tira el controlador.
+// Con esto, un envio mal formado llega como formulario vacio y recibe su mensaje de siempre.
+app.use((req, res, next) => {
+    if (!req.body) req.body = {}
+    next()
+})
+
 // Cookies
 app.use(cookieParser())
 
@@ -47,14 +57,36 @@ app.use((req, res, next) => {
     next()
 })
 
+// Protección contra CSRF: una petición que cambia datos solo se acepta si salió de
+// este mismo sitio. Los navegadores actuales lo dicen en Sec-Fetch-Site; en los viejos
+// se compara el Origin con el host. Una herramienta sin ninguno de los dos (curl, las
+// pruebas) no manda cookies de sesión, así que no corre riesgo y se deja pasar.
+const METODOS_SEGUROS = ['GET', 'HEAD', 'OPTIONS']
+app.use((req, res, next) => {
+    if (METODOS_SEGUROS.includes(req.method)) return next()
+
+    const sitio = req.get('Sec-Fetch-Site')
+    if (sitio) {
+        if (sitio === 'same-origin' || sitio === 'none') return next()
+    } else {
+        const origen = req.get('Origin')
+        if (!origen) return next()
+        try {
+            if (new URL(origen).host === req.get('Host')) return next()
+        } catch (error) { /* Origin mal formado: se rechaza abajo */ }
+    }
+
+    const mensaje = 'La petición no salió de este sitio. Vuelve a abrir la página e intenta de nuevo.'
+    if (pideJson(req)) return res.status(403).json({ error: mensaje })
+    return res.status(403).render('error', { codigo: 403, titulo: 'Petición rechazada', mensaje })
+})
+
 // Evitar que el botón "atrás" muestre páginas privadas después de salir.
 app.use(noCache)
 app.use(valoresPorDefecto)
 
 // Rutas
 app.use('/', require('./routes/router'))
-
-const pideJson = req => req.originalUrl.startsWith('/api/') || req.accepts(['html', 'json']) === 'json'
 
 // 404
 app.use((req, res) => {

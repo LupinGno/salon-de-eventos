@@ -97,6 +97,10 @@ router.get('/register', soloInvitados, authController.vistaRegistro)
 router.post('/register', authController.registro)
 router.get('/logout', authController.logout)
 
+// Mi cuenta
+router.get('/cuenta', autenticado, authController.vistaCuenta)
+router.post('/cuenta/password', autenticado, authController.cambiarPassword)
+
 // Inicio
 router.get('/', autenticado, async (req, res, next) => {
     try {

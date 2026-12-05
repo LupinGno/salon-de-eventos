@@ -33,4 +33,25 @@ function validarUsuario(datos, opciones = {}) {
     return { errores, nombre, usuario, password, cambiaPassword: Boolean(cambiaPassword) }
 }
 
-module.exports = { validarUsuario, limpiar }
+// Mi cuenta
+function validarPasswordNueva(datos) {
+    const errores = []
+    const actual = typeof datos.actual === 'string' ? datos.actual : ''
+    const password = typeof datos.password === 'string' ? datos.password : ''
+    const confirmar = typeof datos.confirmar === 'string' ? datos.confirmar : ''
+
+    if (!actual) errores.push('Escribe tu contraseña actual.')
+
+    if (!password) errores.push('La contraseña nueva es obligatoria.')
+    else if (password.length < 8 || password.length > 72) errores.push('La contraseña debe tener entre 8 y 72 caracteres.')
+    else if (!/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) errores.push('La contraseña debe tener al menos una letra y un número.')
+
+    if (!confirmar) errores.push('Debes verificar la contraseña nueva.')
+    else if (password !== confirmar) errores.push('La contraseña nueva y su verificación no coinciden.')
+
+    if (actual && password && actual === password) errores.push('La contraseña nueva debe ser distinta de la actual.')
+
+    return { errores, actual, password }
+}
+
+module.exports = { validarUsuario, validarPasswordNueva, limpiar }

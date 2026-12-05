@@ -1,0 +1,58 @@
+<%- include('partials/encabezado') %>
+
+<div class="pt-4 pb-2 mb-4 border-bottom">
+    <h1 class="h3 mb-0">Mi cuenta</h1>
+    <p class="text-body-secondary mb-0">Cambia tu contraseña. Nadie más, ni el administrador, puede ver la que elijas.</p>
+</div>
+
+<div class="row">
+    <div class="col-lg-8 col-xl-6">
+        <%- include('partials/errores', { errores }) %>
+
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body p-4">
+                <div class="d-flex align-items-center gap-3 mb-4">
+                    <span class="icono-modulo"><i class="bi bi-person-fill"></i></span>
+                    <div>
+                        <div class="fw-semibold"><%= usuario.nombre %></div>
+                        <div class="small text-body-secondary">Usuario <code><%= usuario.usuario %></code> · <%= usuario.rol %></div>
+                    </div>
+                </div>
+
+                <h2 class="h6 text-uppercase texto-seccion mb-3">Cambiar contraseña</h2>
+                <form action="/cuenta/password" method="post" class="needs-validation" novalidate autocomplete="off">
+                    <div class="mb-3">
+                        <label for="actual" class="form-label">Contraseña actual</label>
+                        <input type="password" id="actual" name="actual" class="form-control"
+                               autocomplete="current-password" required>
+                        <div class="invalid-feedback">Escribe tu contraseña actual.</div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="password" class="form-label">Contraseña nueva</label>
+                        <input type="password" id="password" name="password" class="form-control"
+                               minlength="8" maxlength="72" autocomplete="new-password" required>
+                        <div class="form-text">De 8 a 72 caracteres, con al menos una letra y un número.</div>
+                        <div class="invalid-feedback">Escribe la contraseña nueva (mínimo 8 caracteres).</div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="confirmar" class="form-label">Verifica la contraseña nueva</label>
+                        <input type="password" id="confirmar" name="confirmar" class="form-control"
+                               minlength="8" maxlength="72" autocomplete="new-password" required>
+                        <div class="invalid-feedback">Vuelve a escribir la contraseña nueva.</div>
+                    </div>
+
+                    <button type="submit" class="btn btn-marca"><i class="bi bi-key-fill"></i> Guardar contraseña</button>
+                </form>
+            </div>
+        </div>
+
+        <p class="small text-body-secondary">
+            <i class="bi bi-info-circle"></i>
+            Si olvidas tu contraseña, el administrador puede ponerte una nueva desde Usuarios.
+        </p>
+    </div>
+</div>
+
+<%- include('partials/pie') %>
