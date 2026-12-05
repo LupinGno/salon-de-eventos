@@ -6,15 +6,15 @@ cortes y un panel de finanzas para administración.
 
 Se uso
 Node.js + Express 5, plantillas EJS con Bootstrap 5.3, MySQL 8, Socket.IO para lo que se actualiza en vivo y Python (ReportLab) para los PDF.
+La base de datos y la lógica de negocio corren en contenedores Docker, y la base está en tercera forma normal.
 
 Proyecto de clase dIngeniería en Sistemas Computacionales,
 Universidad de Guanajuato 
 
 ## Qué necesitas
 
-- **Node.js 20** o más nuevo :P
-- **Docker Desktop** (para MySQL)
-- **Python 3** con ReportLab, para los PDF. En Windows, al instalar Python marca *Add python.exe to PATH*.
+- **Docker Desktop**. Es lo único para usar el sistema: la base y la app corren en contenedores.
+- Solo para programar sin Docker: **Node.js 20** o más nuevo :P y **Python 3** con ReportLab, para los PDF. En Windows, al instalar Python marca *Add python.exe to PATH*.
 
 ## Instalar desde cero
 
@@ -22,19 +22,31 @@ Universidad de Guanajuato
 git clone https://github.com/LupinGno/salon-de-eventos.git
 cd salon-de-eventos
 
-npm install
-pip install -r requirements.txt
-
 copy src\env\.env.example src\env\.env      # y cambia las dos claves secretas del .env si no no funciona
-docker compose up -d                        # levanta MySQL y la primera vez instala toda la base
-
-npm start
+docker compose up -d --build                # levanta MySQL y la app; la primera vez instala toda la base
 ```
 
-Abre <http://localhost:3000>. La primera vez MySQL tarda unos 30 segundos en instalar la base; si
-la app dice que no se pudo conectar, espera y vuelve a cargar.
+Abre <http://localhost:3000>. La primera vez tarda uno o dos minutos: construye la app e instala la
+base. La app no arranca hasta que la base está lista.
+
+| Contenedor | Qué es | Puerto en tu computadora |
+| --- | --- | --- |
+| `salon_mysql` | Base de datos MySQL 8 | 3307 |
+| `salon_app` | Lógica de negocio: Node + Express, con Python para los PDF | 3000 |
+
+`docker compose down` los apaga y `docker compose up -d` los vuelve a prender con todo como estaba.
+Si cambias el código, reconstruye la app con `docker compose up -d --build`.
 
 En macOS o Linux, el `copy` es `cp src/env/.env.example src/env/.env`.
+
+Para programar sin reconstruir la imagen, deja solo la base en Docker y corre la app en tu computadora:
+
+```powershell
+npm install
+pip install -r requirements.txt
+docker compose up -d mysql
+npm start
+```
 
 ## Usuarios
 | Usuario | Contraseña | Rol |
@@ -47,36 +59,19 @@ En macOS o Linux, el `copy` es `cp src/env/.env.example src/env/.env`.
 | `limpieza` | `Demo1234` | Limpieza |
 | `cliente` | `Demo1234` | Cliente  |
 
+## Base de datos en tercera forma normal
 
-Deja listo para hacer en vivo:
-
-| Qué | Dónde | Qué pasa |
-| --- | --- | --- |
-| Evento de salón de hoy, ya liquidado | Renta de salones → la reserva de hoy | Entregar, recibir, y Limpieza lo marca limpio: se devuelve la cuota |
-| Brincolín recogido esperando revisión | Limpieza → Castillo Arcoíris | "Limpio y sin daños" devuelve la garantía por el mismo medio |
-| Brincolín en reparación | Renta de brincolines → Equipo → Tobogán Tropical | "Regresó de reparación" pide cuánto costó |
-| Reserva con el pago vencido | Renta de salones → la de mañana | Cancelar: solo regresa la cuota, lo abonado se queda |
-| Cancelación de comida y un vale pendientes | Cajas → Aprobaciones | El administrador los aprueba |
-| Comandas de hoy sin terminar | Cocina y recepción | Una pendiente, una preparándose y una lista |
-
-## Pruebas
-
-Con el servidor corriendo y la base **recién instalada**:
-
-```powershell
-cd pruebas
-npm install
-npm test
-```
-
-Son 146 pruebas de aceptación que entran a la app como cada rol y revisan la base de datos.
-
+47 tablas en MySQL 8, todas instaladas por `base_de_datos/instalar_todo.sql`.
 
 ## Si algo falla
 
 | Síntoma | Causa y arreglo |
 | --- | --- |
 | `TypeError: argument handler must be a function` al arrancar | Archivos copiados a medias: el `router.js` es más nuevo que algún controlador. Busca el nombre que pide esa línea en el controlador; si no está, vuelve a copiar ese archivo. |
+| Cambié el código y la app en Docker sigue igual | Reconstrúyela: `docker compose up -d --build`. |
+| La app de Docker no arranca | Revisa su registro con `docker compose logs app` y que exista `src/env/.env`. |
+| `no configuration file provided` | No estás en la carpeta del proyecto: entra a la que tiene `docker-compose.yml`. |
+| El puerto 3000 está ocupado | Tienes `npm start` corriendo: deténlo, o apaga la app con `docker compose stop app`. |
 | Las gráficas salen en blanco, sin ejes | Falta Chart.js: corre `npm install` y recarga con Ctrl+F5. |
 | No salen los PDF | Falta Python o ReportLab: `pip install -r requirements.txt`. |
 | `docker compose up` dice que `salon_mysql` ya existe | Ya tenías un contenedor con ese nombre: bórralo con `docker rm -f salon_mysql` o sigue usando el tuyo. |
@@ -91,10 +86,9 @@ src/
   controllers/        lógica de negocio (*Service.js) y controladores; *_pdf.py genera los PDF
   views/              pantallas EJS por módulo
   public/             estilos, scripts del navegador y fotos subidas
-  database/           conexión y revisión de migraciones
+  database/           conexión y revisión de la base
+Dockerfile            imagen de la app (Node + Python para los PDF)
+docker-compose.yml    los dos contenedores: base de datos y app
 base_de_datos/
   instalar_todo.sql   toda la base en un paso (la usa docker-compose)
-  demo_presentacion.sql
-  migraciones/        para actualizar una base existente
-pruebas/              pruebas de aceptación
 ```

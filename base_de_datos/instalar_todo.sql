@@ -383,7 +383,7 @@ INSERT IGNORE INTO brincolines (id, nombre, descripcion, largo_m, ancho_m, alto_
 
 SET NAMES utf8mb4;
 
---imagenes
+-- imagenes
 
 UPDATE imagenes SET archivo = '/img/catalogo/hamburguesa.jpg' WHERE archivo = '/img/catalogo/hamburguesa.svg';
 UPDATE imagenes SET archivo = '/img/catalogo/pizza.jpg'       WHERE archivo = '/img/catalogo/pizza.svg';
@@ -839,7 +839,7 @@ INSERT INTO movimientos_inventario (ingrediente_id, tipo, cantidad, stock_despue
 SELECT id, 'entrada', stock, stock, 'Inventario inicial'
   FROM ingredientes WHERE @inv_nuevo = 1 AND stock IS NOT NULL;
 
---REEMBOLSO EN CANCELACIONES
+-- REEMBOLSO EN CANCELACIONES
 SET @existe = (SELECT COUNT(*) FROM information_schema.COLUMNS
                 WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'cancelaciones' AND COLUMN_NAME = 'con_reembolso');
 SET @sql = IF(@existe = 0, "ALTER TABLE cancelaciones ADD COLUMN con_reembolso TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 = se pidió antes de que cocina empezara a prepararlo' AFTER monto", 'DO 0');
@@ -966,7 +966,7 @@ UPDATE productos SET en_eventos = 1
 UPDATE tamanos t JOIN productos p ON p.id = t.producto_id SET t.en_eventos = 0
  WHERE @m4_nuevo AND p.nombre = 'Refresco' AND t.nombre <> 'Botella 2 L';
 
---Responsable
+-- Responsable
 
 SET @existe = (SELECT COUNT(*) FROM information_schema.COLUMNS
                 WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'responsables' AND COLUMN_NAME = 'firma_imagen');
@@ -1130,7 +1130,7 @@ SELECT r.id, 2, r.usuario_id, 'cuota', r.cuota_garantia, 'efectivo', r.cuota_gar
 
 
 SET NAMES utf8mb4;
---Brincolines
+-- Brincolines
 ALTER TABLE brincolines MODIFY estado ENUM('disponible','rentado','en_limpieza','en_reparacion','baja') NOT NULL DEFAULT 'disponible'
   COMMENT 'disponible → rentado (instalado) → en_limpieza (recogido) → disponible (Limpieza lo libera)';
 
@@ -1442,7 +1442,7 @@ SELECT 'extra' COLLATE utf8mb4_unicode_ci, m.id, m.caja_id, 'extra' COLLATE utf8
   LEFT JOIN usuarios r ON r.id = m.responsable_id
  WHERE m.estado = 'aprobado';
 
---hola
+-- hola
 CREATE TABLE IF NOT EXISTS horario_cajas (
   id         INT NOT NULL AUTO_INCREMENT,
   dia_semana ENUM('lunes','martes','miercoles','jueves','viernes','sabado','domingo') NOT NULL,
