@@ -1,6 +1,7 @@
 // Pantallas de cajas y finanzas
 const cajas = require('./cajasService')
 const horario = require('./horarioService')
+const prestamos = require('./prestamosService')
 const { ErrorNegocio } = require('./menuService')
 const ticketPdf = require('./ticketPdf')
 
@@ -62,7 +63,7 @@ exports.movimientos = async (req, res, next) => {
 
 exports.arqueo = accion(cajas.arqueo, 'arqueo-guardado')
 
-// US-70 y US-71: cerrar el turno y ver su corte
+// cerrar turno y generar corte
 exports.cerrar = async (req, res, next) => {
     const id = Number(req.params.id) || 0
     try {
@@ -102,7 +103,7 @@ exports.cortePdf = async (req, res, next) => {
     } catch (e) { falloPdf(req, res, next, e, `/cajas/turnos/${Number(req.params.id) || 0}`) }
 }
 
-// US-77: el reporte de movimientos con los mismos filtros, en PDF
+// reporte de movimientos en PDF
 exports.reportePdf = async (req, res, next) => {
     try {
         const d = await cajas.datosReporte(req.query, req.usuario)
@@ -110,7 +111,7 @@ exports.reportePdf = async (req, res, next) => {
     } catch (e) { falloPdf(req, res, next, e, '/cajas/movimientos') }
 }
 
-// US-74: aprobaciones del administrador
+// aprobaciones de administrador
 exports.aprobaciones = async (req, res, next) => {
     try {
         const d = await cajas.pendientesAprobacion()
@@ -132,7 +133,7 @@ const resolver = aprobar => async (req, res, next) => {
 exports.aprobarExtra = resolver(true)
 exports.rechazarExtra = resolver(false)
 
-// US-72 y US-73: consolidado mensual y verificación de medios
+// Consolidado mensual y verificación de medios
 exports.consolidado = async (req, res, next) => {
     try {
         const d = await cajas.consolidado(req.query.mes)
@@ -141,7 +142,7 @@ exports.consolidado = async (req, res, next) => {
     } catch (e) { next(e) }
 }
 
-// US-76: gráficas del negocio
+// gráficas
 exports.graficas = async (req, res, next) => {
     try {
         const d = await cajas.graficas(req.query)
@@ -150,7 +151,7 @@ exports.graficas = async (req, res, next) => {
     } catch (e) { next(e) }
 }
 
-// US-78: agenda de rentas y catálogos de todos los servicios
+//Agenda de rentas y catálogos de todos los servicios
 exports.agenda = async (req, res, next) => {
     try {
         const d = await cajas.agenda(req.query)
@@ -159,9 +160,7 @@ exports.agenda = async (req, res, next) => {
     } catch (e) { next(e) }
 }
 
-// ====================== Sprint 13 ======================
-
-// Horario semanal por día y cambios forzosos para una fecha
+// cambio de caja
 exports.horario = async (req, res, next) => {
     try {
         const d = await horario.cuadricula()
@@ -201,7 +200,28 @@ exports.quitarExcepcion = async (req, res, next) => {
     } catch (e) { fallo(req, res, next, e) }
 }
 
-// Bitácora del administrador: cierres forzados y reasignaciones
+// Bitácora del administrador
+exports.prestamos = async (req, res, next) => {
+    try {
+        const empleadoId = Number(req.query.empleado) || null
+        const [s, historial] = await Promise.all([prestamos.saldos(), prestamos.historial(empleadoId)])
+        if (quiereJson(req)) return res.json({ ...s, historial })
+        res.render('cajas/prestamos', { titulo: 'Préstamos a empleados', ...s, historial, empleadoId, errores: errorDe(req) })
+    } catch (e) { next(e) }
+}
+
+exports.descontarNomina = async (req, res, next) => {
+    try {
+        const r = await prestamos.descontarNomina(req.body, req.usuario)
+        if (quiereJson(req)) return res.status(201).json(r)
+        res.redirect('/cajas/prestamos?ok=descuento-nomina')
+    } catch (e) {
+        if (!(e instanceof ErrorNegocio)) return next(e)
+        if (quiereJson(req)) return res.status(e.status).json({ error: e.message })
+        res.redirect(`/cajas/prestamos?error=${encodeURIComponent(e.message)}`)
+    }
+}
+
 exports.bitacora = async (req, res, next) => {
     try {
         const filas = await horario.bitacora()

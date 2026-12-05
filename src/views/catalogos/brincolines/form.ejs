@@ -48,6 +48,13 @@
               <label class="form-label" for="garantia">Garantía ($)</label>
               <input class="form-control" id="garantia" name="garantia" type="number" step="0.01" min="0" required value="<%= datos.garantia ?? 0 %>">
             </div>
+            <% if (!editar) { %>
+            <div class="col-sm-6">
+              <label class="form-label" for="costo_compra">¿Cuánto costó? ($)</label>
+              <input class="form-control" id="costo_compra" name="costo_compra" type="number" step="0.01" min="0" required value="<%= datos.costo_compra ?? '' %>">
+              <div class="form-text">Se resta de administración, no de una caja. Pon 0 si no costó nada.</div>
+            </div>
+            <% } %>
           </div>
         </div>
       </div>

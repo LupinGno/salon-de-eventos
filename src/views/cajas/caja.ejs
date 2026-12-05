@@ -87,7 +87,7 @@ const signo = n => n < 0 ? '−' + f.dinero(-n) : (n > 0 ? '+' : '') + f.dinero(
         <select id="medio" name="medio" class="form-select mb-2">
           <% Object.entries(medios).forEach(([k, v]) => { %><option value="<%= k %>"><%= v %></option><% }) %>
         </select>
-        <label class="form-label small mb-1" for="responsable_id">Responsable (quién recibe)</label>
+        <label class="form-label small mb-1" for="responsable_id">Empleado (quién recibe, o quién abona a su préstamo)</label>
         <select id="responsable_id" name="responsable_id" class="form-select mb-2">
           <option value="">—</option>
           <% empleados.forEach(e => { %><option value="<%= e.id %>"><%= e.nombre %> · <%= e.rol %></option><% }) %>
@@ -95,7 +95,7 @@ const signo = n => n < 0 ? '−' + f.dinero(-n) : (n > 0 ? '+' : '') + f.dinero(
         <label class="form-label small mb-1" for="concepto">Para qué</label>
         <input id="concepto" name="concepto" maxlength="150" class="form-control mb-3" placeholder="Gasolina para el reparto" required>
         <button class="btn btn-marca w-100">Registrar</button>
-        <p class="small text-body-secondary mt-2 mb-0">Préstamos, vales y gastos salen en negativo<%= usuario.rol === 'Administrador' ? '' : ' cuando el administrador los aprueba' %>.</p>
+        <p class="small text-body-secondary mt-2 mb-0">Préstamos, vales y gastos salen en negativo<%= usuario.rol === 'Administrador' ? '' : ' cuando el administrador los aprueba' %>. Un abono de préstamo entra a la caja y baja lo que debe el empleado.</p>
       </div>
     </form>
 

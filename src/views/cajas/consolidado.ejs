@@ -44,9 +44,23 @@ const m$ = v => v < 0 ? '−' + f.dinero(-v) : f.dinero(v)
     <div class="row g-3 text-center">
       <div class="col-6 col-md-3"><div class="small text-body-secondary">Neto de las cajas</div><div class="fs-5 fw-semibold"><%= m$(total.neto) %></div></div>
       <div class="col-6 col-md-3"><div class="small text-body-secondary">Compras de insumos (administración)</div><div class="fs-5 fw-semibold text-danger">−<%= f.dinero(comprasInsumos) %></div></div>
-      <div class="col-12 col-md-6"><div class="small text-body-secondary">Ganancia del mes</div><div class="fs-4 fw-bold <%= ganancia < 0 ? 'text-danger' : 'text-success' %>"><%= m$(ganancia) %></div></div>
+      <div class="col-6 col-md-3"><div class="small text-body-secondary">Equipo y reparaciones (administración)</div><div class="fs-5 fw-semibold text-danger">−<%= f.dinero(gastosAdmin.total) %></div></div>
+      <div class="col-6 col-md-3"><div class="small text-body-secondary">Ganancia del mes</div><div class="fs-4 fw-bold <%= ganancia < 0 ? 'text-danger' : 'text-success' %>"><%= m$(ganancia) %></div></div>
     </div>
-    <p class="small text-body-secondary mb-0 mt-2">Ventas − devoluciones − gastos − compras de insumos = ganancia del mes. <a href="/catalogos/compras">Ver compras de insumos</a>.</p>
+    <p class="small text-body-secondary mb-0 mt-2">Ventas − devoluciones − gastos − compras de insumos − equipo y reparaciones = ganancia del mes. <a href="/catalogos/compras">Ver compras de insumos</a>.</p>
+    <% if (gastosAdmin.filas.length) { %>
+    <!-- compras de brincolines y salones, y reparaciones: no salen de ninguna caja -->
+    <div class="table-responsive mt-3">
+      <table class="table table-sm mb-0" id="tabla-gastos-admin">
+        <thead><tr><th>Fecha</th><th>Concepto</th><th>Detalle</th><th>Registró</th><th class="text-end">Monto</th></tr></thead>
+        <tbody>
+          <% gastosAdmin.filas.forEach(g => { %>
+          <tr><td class="text-nowrap"><%= f.fechaCorta(g.creado_en) %></td><td><%= g.concepto_texto %></td><td><%= g.descripcion %></td><td><%= g.usuario %></td><td class="text-end text-danger">−<%= f.dinero(g.monto) %></td></tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <% } %>
   </div>
 </section>
 

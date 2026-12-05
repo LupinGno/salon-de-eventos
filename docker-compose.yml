@@ -1,0 +1,50 @@
+# Sistema de contenedores 
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: salon_mysql
+    restart: unless-stopped
+    ports:
+      - "3307:3306"            
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: salon_eventos
+      MYSQL_USER: salon
+      MYSQL_PASSWORD: salon123
+      TZ: America/Mexico_City
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=-06:00
+    volumes:
+      - datos_mysql:/var/lib/mysql
+      - ./base_de_datos/instalar_todo.sql:/docker-entrypoint-initdb.d/01_instalar_todo.sql:ro
+    healthcheck:
+      # por TCP: mientras instala la base, MySQL todavía no acepta conexiones de red
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-usalon", "-psalon123"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  app:
+    build: .
+    image: salon-eventos-app
+    container_name: salon_app
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy    
+    env_file: src/env/.env            
+    environment:
+      DB_HOST: mysql                  
+      DB_PORT: 3306
+      PYTHON: python3                 
+    ports:
+      - "3000:3000"
+    volumes:
+      - subidas:/app/src/public/uploads   
+
+volumes:
+  datos_mysql:
+  subidas:

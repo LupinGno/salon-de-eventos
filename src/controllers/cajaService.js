@@ -132,11 +132,9 @@ async function registrarComanda(datos, usuarioId) {
         // Folio consecutivo de comanda
         const [[{ folio }]] = await db.query('SELECT COALESCE(MAX(folio), 0) + 1 AS folio FROM comandas FOR UPDATE')
         const [rc] = await db.query(
-            `INSERT INTO comandas (folio, cuenta_id, caja_id, usuario_id, mesa_id, para_llevar, cliente_nombre,
-                                   total, medio_pago, recibido, cambio, referencia)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            [folio, cuentaId, caja.id, usuarioId, destino.mesa ? destino.mesa.id : null, destino.paraLlevar ? 1 : 0,
-             destino.cliente, total, pago.medio, pago.recibido, pago.cambio, pago.referencia])
+            `INSERT INTO comandas (folio, cuenta_id, caja_id, usuario_id, cliente_nombre, total, medio_pago, recibido, referencia)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [folio, cuentaId, caja.id, usuarioId, destino.cliente, total, pago.medio, pago.recibido, pago.referencia])
         const comandaId = rc.insertId
 
         // Una fila por unidad
@@ -181,13 +179,13 @@ async function registrarComanda(datos, usuarioId) {
 // Comanda completa
 async function detalleComanda(id) {
     const [[c]] = await conexion.query(`
-        SELECT co.*, m.numero AS mesa, u.nombre AS atendio, ca.nombre AS caja, ca.id AS caja_numero,
+        SELECT co.*, cu.mesa_id, cu.para_llevar, m.numero AS mesa, u.nombre AS atendio, ca.nombre AS caja, ca.id AS caja_numero,
                t.id AS ticket_id, t.folio AS ticket_folio, t.emitido_en, cu.estado AS cuenta_estado
           FROM comandas co
           JOIN usuarios u ON u.id = co.usuario_id
           JOIN cajas ca ON ca.id = co.caja_id
           JOIN cuentas cu ON cu.id = co.cuenta_id
-          LEFT JOIN mesas m ON m.id = co.mesa_id
+          LEFT JOIN mesas m ON m.id = cu.mesa_id
           LEFT JOIN tickets t ON t.comanda_id = co.id
          WHERE co.id = ?`, [id])
     if (!c) return null
@@ -203,7 +201,7 @@ async function detalleComanda(id) {
         a.extras = mods.filter(m => m.articulo_id === a.id && m.tipo === 'extra')
     })
 
-    // Cuenta de la mesa: todas las comandas de la misma visita (US-27)
+    // Cuenta de la mesa
     const [cuenta] = await conexion.query(
         `SELECT id, folio, total, estado, creada_en FROM comandas WHERE cuenta_id = ? ORDER BY id`, [c.cuenta_id])
     const [cancelaciones] = await conexion.query(`
@@ -216,7 +214,6 @@ async function detalleComanda(id) {
 
     return {
         ...c, articulos, cuenta, cancelaciones,
-        // Lo que se le devolvió al cliente por cancelaciones aprobadas
         reembolsado: redondear(cancelaciones.filter(k => k.estado === 'aprobada').reduce((s, k) => s + Number(k.monto_reembolso), 0)),
         cuenta_total: redondear(cuenta.filter(x => x.estado === 'pagada').reduce((s, x) => s + x.total, 0)),
         grupos: agrupar(articulos)
@@ -239,14 +236,15 @@ function agrupar(articulos) {
 // Comandas de un día 
 async function comandasDelDia(fecha) {
     const [filas] = await conexion.query(`
-        SELECT co.id, co.folio, co.creada_en, co.para_llevar, m.numero AS mesa, co.cliente_nombre,
+        SELECT co.id, co.folio, co.creada_en, cu.para_llevar, m.numero AS mesa, co.cliente_nombre,
                co.total, co.medio_pago, co.estado, u.nombre AS atendio, t.id AS ticket_id,
                COUNT(a.id) AS unidades,
                SUM(a.estado IN ('pendiente','en_preparacion','lista')) AS pendientes,
                SUM(a.estado = 'cancelada') AS canceladas
           FROM comandas co
           JOIN usuarios u ON u.id = co.usuario_id
-          LEFT JOIN mesas m ON m.id = co.mesa_id
+          JOIN cuentas cu ON cu.id = co.cuenta_id
+          LEFT JOIN mesas m ON m.id = cu.mesa_id
           LEFT JOIN tickets t ON t.comanda_id = co.id
           LEFT JOIN comanda_articulos a ON a.comanda_id = co.id
          WHERE DATE(co.creada_en) = ?

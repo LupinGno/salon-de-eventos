@@ -1,0 +1,93 @@
+<%- include('../partials/encabezado') %>
+<%
+const TIPOS = { prestamo: ['Préstamo', 'text-bg-danger-subtle text-danger-emphasis'], abono: ['Abono en caja', 'text-bg-success-subtle text-success-emphasis'], nomina: ['Descuento de nómina', 'text-bg-info-subtle text-info-emphasis'] }
+const deben = filas.filter(e => e.debe > 0)
+const elegido = empleadoId ? filas.find(e => e.id === empleadoId) : null
+%>
+<div class="pt-4 pb-2 mb-3 border-bottom">
+  <h1 class="h3 mb-0">Préstamos a empleados</h1>
+  <p class="text-body-secondary mb-0">Cuánto debe cada quien: lo prestado menos lo que abonó en caja y lo que se le descontó de nómina.</p>
+</div>
+
+<%- include('_nav') %>
+<%- include('../partials/errores', { errores }) %>
+
+<div class="row g-4">
+  <div class="col-xl-8 d-grid gap-4 align-content-start">
+    <section class="card border-0 shadow-sm">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" id="tabla-prestamos">
+          <thead><tr><th>Empleado</th><th class="text-end">Prestado</th><th class="text-end">Abonó en caja</th><th class="text-end">Descontado de nómina</th><th class="text-end">Debe</th><th></th></tr></thead>
+          <tbody>
+            <% if (!filas.length) { %><tr><td colspan="6" class="text-center text-body-secondary py-4">Nadie ha pedido préstamos.</td></tr><% } %>
+            <% filas.forEach(e => { %>
+            <tr class="<%= empleadoId === e.id ? 'table-active' : '' %>">
+              <td><%= e.nombre %> <span class="small text-body-secondary">· <%= e.rol %></span><% if (!e.activo) { %> <span class="badge text-bg-secondary">inactivo</span><% } %></td>
+              <td class="text-end"><%= f.dinero(e.prestado) %></td>
+              <td class="text-end"><%= f.dinero(e.abonado) %></td>
+              <td class="text-end"><%= f.dinero(e.descontado) %></td>
+              <td class="text-end fw-semibold <%= e.debe > 0 ? 'text-danger' : 'text-success' %>"><%= e.debe > 0 ? f.dinero(e.debe) : 'Pagado' %></td>
+              <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="/cajas/prestamos?empleado=<%= e.id %>">Historial</a></td>
+            </tr>
+            <% }) %>
+          </tbody>
+          <% if (filas.length) { %>
+          <tfoot class="fw-semibold"><tr><td colspan="4">Total que deben los empleados</td><td class="text-end"><%= f.dinero(total) %></td><td></td></tr></tfoot>
+          <% } %>
+        </table>
+      </div>
+    </section>
+
+    <section class="card border-0 shadow-sm">
+      <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h2 class="h6 text-uppercase texto-seccion mb-0">Historial<%= elegido ? ` de ${elegido.nombre}` : '' %></h2>
+          <% if (elegido) { %><a href="/cajas/prestamos" class="small">Ver de todos</a><% } %>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <thead><tr><th>Fecha</th><th>Qué</th><% if (!elegido) { %><th>Empleado</th><% } %><th>Detalle</th><th>Dónde</th><th class="text-end">Monto</th></tr></thead>
+            <tbody>
+              <% if (!historial.length) { %><tr><td colspan="6" class="text-center text-body-secondary py-3">Sin movimientos.</td></tr><% } %>
+              <% historial.forEach(h => { const [nombre, clase] = TIPOS[h.tipo] %>
+              <tr>
+                <td class="text-nowrap"><%= f.fechaCorta(h.fecha) %></td>
+                <td><span class="badge <%= clase %>"><%= nombre %></span></td>
+                <% if (!elegido) { %><td><%= h.empleado %></td><% } %>
+                <td><%= h.nota %> <span class="small text-body-secondary">· <%= h.registro %></span></td>
+                <td class="small text-nowrap"><%= h.donde.split(' — ')[0] %></td>
+                <td class="text-end text-nowrap <%= h.tipo === 'prestamo' ? 'text-danger' : 'text-success' %>"><%= h.tipo === 'prestamo' ? '+' : '−' %><%= f.dinero(h.monto) %></td>
+              </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+        <p class="small text-body-secondary mb-0 mt-2">Préstamo suma a lo que debe; abono y descuento le restan.</p>
+      </div>
+    </section>
+  </div>
+
+  <div class="col-xl-4 d-grid gap-4 align-content-start">
+    <form method="post" action="/cajas/prestamos/nomina" class="card border-0 shadow-sm">
+      <div class="card-body p-4">
+        <h2 class="h6 text-uppercase texto-seccion mb-3"><i class="bi bi-wallet2"></i> Descontar de nómina</h2>
+        <% if (!deben.length) { %>
+        <p class="small text-body-secondary mb-0">Nadie debe nada ahora.</p>
+        <% } else { %>
+        <label class="form-label small mb-1" for="nomina-empleado">Empleado</label>
+        <select id="nomina-empleado" name="empleado_id" class="form-select mb-2" required>
+          <% deben.forEach(e => { %><option value="<%= e.id %>" <%= empleadoId === e.id ? 'selected' : '' %>><%= e.nombre %> — debe <%= f.dinero(e.debe) %></option><% }) %>
+        </select>
+        <label class="form-label small mb-1" for="nomina-monto">Monto</label>
+        <div class="input-group mb-2"><span class="input-group-text">$</span><input id="nomina-monto" name="monto" type="number" min="0.01" step="0.01" class="form-control" required></div>
+        <label class="form-label small mb-1" for="nomina-nota">Nota</label>
+        <input id="nomina-nota" name="nota" maxlength="150" class="form-control mb-3" required placeholder="Quincena del 15 de diciembre">
+        <button class="btn btn-marca w-100">Registrar descuento</button>
+        <% } %>
+        <p class="small text-body-secondary mt-3 mb-0">Para un abono en efectivo, regístralo en la caja que recibe el dinero: Movimiento extra → Abono de préstamo. Así entra al cajón y cuenta en el arqueo.</p>
+      </div>
+    </form>
+  </div>
+</div>
+
+<%- include('../partials/pie') %>

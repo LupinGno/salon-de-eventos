@@ -17,12 +17,12 @@ async function hoyDia(db = conexion) {
     return { hoy: f.hoy, dia: diaDeFecha(f.hoy) }
 }
 
-// A quién le toca una caja en una fecha
+// A quiénes les toca una caja en una fecha 
 async function asignadoEn(cajaId, fecha, dia, db = conexion) {
     const [[exc]] = await db.query('SELECT usuario_id FROM horario_excepciones WHERE fecha = ? AND caja_id = ?', [fecha, cajaId])
-    if (exc) return exc.usuario_id
-    const [[h]] = await db.query('SELECT usuario_id FROM horario_cajas WHERE dia_semana = ? AND caja_id = ?', [dia, cajaId])
-    return h ? h.usuario_id : undefined
+    if (exc) return exc.usuario_id === null ? null : [exc.usuario_id]
+    const [filas] = await db.query('SELECT usuario_id FROM horario_cajas WHERE dia_semana = ? AND caja_id = ? ORDER BY id', [dia, cajaId])
+    return filas.length ? filas.map(f => f.usuario_id) : undefined
 }
 
 //¿puede este usuario operar hoy esta caja?
@@ -31,7 +31,7 @@ async function puedeOperarHoy(usuario, cajaId, db = conexion) {
     const { hoy, dia } = await hoyDia(db)
     const asignado = await asignadoEn(cajaId, hoy, dia, db)
     if (asignado === undefined) return { permitido: true }   // nadie ha configurado el horario: no se restringe
-    if (asignado === usuario.id) return { permitido: true }
+    if (asignado !== null && asignado.includes(usuario.id)) return { permitido: true }
     return { permitido: false, mensaje: asignado === null ? 'Hoy esta caja no tiene a nadie asignado.' : 'Hoy esta caja le toca a otro compañero según el horario.' }
 }
 
@@ -47,9 +47,10 @@ async function empleados(db = conexion) {
 async function cuadricula() {
     const [cajas] = await conexion.query('SELECT id, nombre, servicio FROM cajas WHERE activo = 1 ORDER BY id')
     const [filas] = await conexion.query(
-        `SELECT h.dia_semana, h.caja_id, h.usuario_id, u.nombre AS usuario FROM horario_cajas h JOIN usuarios u ON u.id = h.usuario_id`)
-    const grid = Object.fromEntries(DIAS_ORDEN.map(d => [d, Object.fromEntries(cajas.map(c => [c.id, null]))]))
-    filas.forEach(f => { grid[f.dia_semana][f.caja_id] = { usuario_id: f.usuario_id, usuario: f.usuario } })
+        `SELECT h.dia_semana, h.caja_id, h.usuario_id, u.nombre AS usuario FROM horario_cajas h JOIN usuarios u ON u.id = h.usuario_id ORDER BY h.id`)
+    // turno y relevo
+    const grid = Object.fromEntries(DIAS_ORDEN.map(d => [d, Object.fromEntries(cajas.map(c => [c.id, []]))]))
+    filas.forEach(f => { grid[f.dia_semana][f.caja_id].push({ usuario_id: f.usuario_id, usuario: f.usuario }) })
     const { hoy, dia } = await hoyDia()
     const [excs] = await conexion.query(
         `SELECT e.*, ca.nombre AS caja, u.nombre AS usuario, a.nombre AS admin

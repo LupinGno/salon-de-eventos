@@ -18,12 +18,14 @@ const accion = (fn, ok) => async (req, res, next) => {
     try {
         const resultado = await fn(Number(req.params.id) || 0, req.body, req.usuario)
         if (quiereJson(req)) return res.json(resultado)
-        res.redirect(`/limpieza?ok=${ok}`)
+        res.redirect(`/limpieza?ok=${typeof ok === 'function' ? ok(resultado) : ok}`)
     } catch (e) {
         if (!(e instanceof ErrorNegocio)) return next(e)
         if (quiereJson(req)) return res.status(e.status).json({ error: e.message })
         res.redirect(`/limpieza?error=${encodeURIComponent(e.message)}`)
     }
 }
-exports.revisarBrincolin = accion(limpieza.revisarBrincolin, 'revisado')
+// dice si se devolvió la garantía o por qué no
+const avisoBrincolin = r => r.resultado === 'danos' ? 'revisado-danos' : (r.devuelto > 0 ? 'revisado-garantia' : 'revisado-sin-garantia')
+exports.revisarBrincolin = accion(limpieza.revisarBrincolin, avisoBrincolin)
 exports.revisarSalon = accion(limpieza.revisarSalon, 'revisado')

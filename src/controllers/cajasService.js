@@ -4,10 +4,12 @@ const { ErrorNegocio } = require('./menuService')
 const formatos = require('./formatos')
 const { ROLES } = require('../routes/modulos')
 const horario = require('./horarioService')
+const gastos = require('./gastosService')
+const prestamos = require('./prestamosService')
 
 const MEDIOS = ['efectivo', 'tarjeta', 'transferencia']
 const TIPOS = { venta: 'Venta', devolucion: 'Devolución', cuota: 'Cuota', garantia: 'Garantía', cargo: 'Cargo por daños', extra: 'Extra' }
-const CLASES = { prestamo: 'Préstamo a empleado', vale: 'Vale a empleado', gasto: 'Gasto', ingreso: 'Ingreso extra' }
+const CLASES = { prestamo: 'Préstamo a empleado', vale: 'Vale a empleado', gasto: 'Gasto', ingreso: 'Ingreso extra', abono: 'Abono de préstamo' }
 const CONCEPTOS = {
     venta_snacks: 'Venta de snacks', reembolso_snacks: 'Reembolso por cancelación',
     apartado: 'Apartado del salón', pago_total: 'Pago total del salón', liquidacion: 'Liquidación del salón',
@@ -146,7 +148,7 @@ function leerExtra(datos) {
     datos = datos || {}
     const errores = []
     const clase = String(datos.clase || '')
-    if (!CLASES[clase]) errores.push('Elige el tipo de movimiento: préstamo, vale, gasto o ingreso.')
+    if (!CLASES[clase]) errores.push('Elige el tipo de movimiento: préstamo, vale, gasto, ingreso o abono de préstamo.')
     const monto = formatos.decimal(datos.monto, 0.01, MAX_EXTRA)
     if (monto === null) errores.push(`Escribe un monto mayor a $0 y hasta ${formatos.dinero(MAX_EXTRA)}.`)
     const medio = MEDIOS.includes(datos.medio) ? datos.medio : 'efectivo'
@@ -154,8 +156,10 @@ function leerExtra(datos) {
     if (concepto.length < 5 || concepto.length > 150) errores.push('Escribe para qué es (5 a 150 letras), por ejemplo: gasolina para el reparto.')
     const responsableId = formatos.entero(datos.responsable_id, 1) || null
     if (['prestamo', 'vale'].includes(clase) && !responsableId) errores.push('Elige al empleado que recibe el dinero.')
+    if (clase === 'abono' && !responsableId) errores.push('Elige al empleado que abona a su préstamo.')
     if (errores.length) throw Object.assign(new ErrorNegocio(errores[0], 422), { errores })
-    return { clase, monto: clase === 'ingreso' ? monto : -monto, medio, concepto, responsableId }
+    // ingresos y abonos entran a la caja
+    return { clase, monto: ['ingreso', 'abono'].includes(clase) ? monto : -monto, medio, concepto, responsableId }
 }
 
 // las salidas que registra un cajero 
@@ -170,6 +174,12 @@ async function registrarExtra(cajaId, datos, usuario) {
             const [[r]] = await db.query(
                 `SELECT u.id FROM usuarios u JOIN roles r ON r.id = u.rol_id WHERE u.id = ? AND u.activo = 1 AND r.nombre <> 'Cliente'`, [m.responsableId])
             if (!r) throw new ErrorNegocio('Ese responsable no es un empleado activo.', 422)
+        }
+        if (m.clase === 'abono') {
+            await db.query('SELECT id FROM usuarios WHERE id = ? FOR UPDATE', [m.responsableId])
+            const debe = await prestamos.saldoDe(db, m.responsableId)
+            if (debe <= 0) throw new ErrorNegocio('Ese empleado no debe nada.', 409)
+            if (m.monto > debe) throw new ErrorNegocio(`Ese empleado solo debe ${formatos.dinero(debe)}.`, 409)
         }
         if (!pendiente) await alcanzaEfectivo(db, t, m)
         const [r] = await db.query(
@@ -258,7 +268,7 @@ async function detalleCaja(id, usuario) {
             [caja.id, turno.abierto_en])
         filas = movs.map(describir)
     }
-    // arqueos del turno, salidas esperando aprobación y cortes anteriores
+    // conteos del turno, salidas esperando aprobación y cortes anteriores
     const [arqueos] = turno ? await conexion.query(
         'SELECT a.*, u.nombre AS usuario FROM arqueos a JOIN usuarios u ON u.id = a.usuario_id WHERE a.turno_id = ? ORDER BY a.id DESC', [turno.id]) : [[]]
     const [pendientes] = turno ? await conexion.query(
@@ -298,7 +308,7 @@ async function resolverExtra(id, aprobar, datos, admin) {
     }
 }
 
-// vista de los administradores: pendientes de aprobación y resueltos recientes
+// vista de los administradores
 async function pendientesAprobacion() {
     const [extras] = await conexion.query(`
         SELECT m.*, ca.nombre AS caja, u.nombre AS registro, r.nombre AS responsable, t.estado AS turno_estado
@@ -343,8 +353,8 @@ async function arqueo(cajaId, datos, usuario) {
         const { saldo } = await saldoTurno(t, db)
         const c = leerConteo(datos, saldo.efectivo)
         const [r] = await db.query(
-            `INSERT INTO arqueos (turno_id, usuario_id, tipo, efectivo_esperado, efectivo_contado, diferencia, observaciones)
-             VALUES (?, ?, 'parcial', ?, ?, ?, ?)`, [t.id, usuario.id, saldo.efectivo, c.contado, c.diferencia, c.observaciones])
+            `INSERT INTO arqueos (turno_id, usuario_id, tipo, efectivo_esperado, efectivo_contado, observaciones)
+             VALUES (?, ?, 'parcial', ?, ?, ?)`, [t.id, usuario.id, saldo.efectivo, c.contado, c.observaciones])
         return { id: r.insertId, turno_id: t.id, esperado: saldo.efectivo, contado: c.contado, diferencia: c.diferencia }
     })
 }
@@ -366,12 +376,12 @@ async function cerrarTurno(cajaId, datos, usuario) {
         const r = await saldoTurno(t, db)
         const c = leerConteo(datos, r.saldo.efectivo)
         await db.query(
-            `INSERT INTO arqueos (turno_id, usuario_id, tipo, efectivo_esperado, efectivo_contado, diferencia, observaciones)
-             VALUES (?, ?, 'cierre', ?, ?, ?, ?)`, [t.id, usuario.id, r.saldo.efectivo, c.contado, c.diferencia, c.observaciones])
+            `INSERT INTO arqueos (turno_id, usuario_id, tipo, efectivo_esperado, efectivo_contado, observaciones)
+             VALUES (?, ?, 'cierre', ?, ?, ?)`, [t.id, usuario.id, r.saldo.efectivo, c.contado, c.observaciones])
         await db.query(
             `UPDATE turnos_caja SET estado = 'cerrado', cerrado_en = NOW(), cerrado_por = ?, efectivo_esperado = ?, efectivo_contado = ?,
-                    diferencia = ?, total_tarjeta = ?, total_transferencia = ?, observaciones = ? WHERE id = ?`,
-            [usuario.id, r.saldo.efectivo, c.contado, c.diferencia, r.saldo.tarjeta, r.saldo.transferencia, c.observaciones, t.id])
+                    total_tarjeta = ?, total_transferencia = ?, observaciones = ? WHERE id = ?`,
+            [usuario.id, r.saldo.efectivo, c.contado, r.saldo.tarjeta, r.saldo.transferencia, c.observaciones, t.id])
         if (forzado) {
             await horario.registrarBitacora(db, usuario, 'cerrar_turno_forzado', 'turnos_caja', t.id, `${caja.nombre} · ${folioTurno(t.id)}: ${motivoForzado}`)
         }
@@ -474,8 +484,10 @@ async function consolidado(mes) {
         "SELECT COALESCE(SUM(costo_total), 0) AS total FROM compras_insumos WHERE creado_en BETWEEN ? AND ?",
         [`${r.desde} 00:00:00`, `${r.hasta} 23:59:59`])
     const comprasInsumos = redondear(ci.total)
+    // compras de equipo y reparaciones, también con cargo a administración
+    const gastosAdmin = await gastos.entre(r.desde, r.hasta)
     return {
-        ...r, cajas, total, comprasInsumos, ganancia: redondear(total.neto - comprasInsumos),
+        ...r, cajas, total, comprasInsumos, gastosAdmin, ganancia: redondear(total.neto - comprasInsumos - gastosAdmin.total),
         verificacion: await verificarMedios(r.desde, r.hasta), hoy
     }
 }

@@ -2,6 +2,7 @@
 const conexion = require('../database/db')
 const { texto, entero, decimal } = require('./formatos')
 const { imagenDelFormulario, galeria, borrarArchivo } = require('./subidas')
+const gastos = require('./gastosService')
 
 const idValido = v => entero(v, 1)
 const conError = (ruta, mensaje) => ruta + (ruta.includes('?') ? '&' : '?') + 'error=' + encodeURIComponent(mensaje)
@@ -61,6 +62,9 @@ async function leerSalon(req, id = 0) {
     if (datos.cuota_garantia === null) errores.push('La cuota de garantía debe ser un número de 0 en adelante.')
     if (datos.descripcion && datos.descripcion.length > 255) errores.push('La descripción es muy larga.')
     if (req.errorSubida) errores.push(req.errorSubida)
+    // al crearlo se pregunta cuánto costó 
+    const costo = id ? 0 : gastos.leerCosto(b.costo_compra)
+    if (costo === null) errores.push('Escribe cuánto costó el salón (0 si no costó nada).')
 
     const [mobiliario] = await conexion.query('SELECT id, nombre FROM mobiliario')
     const piezas = []
@@ -81,7 +85,7 @@ async function leerSalon(req, id = 0) {
         const [dup] = await conexion.query('SELECT id FROM salones WHERE nombre = ? AND id <> ?', [datos.nombre, id])
         if (dup.length) errores.push('Ya existe un salón con ese nombre.')
     }
-    return { errores, datos, piezas }
+    return { errores, datos, piezas, costo }
 }
 
 exports.formSalon = async (req, res, next) => {
@@ -112,7 +116,7 @@ exports.guardarSalon = async (req, res, next) => {
             ;[[actual]] = await conexion.query('SELECT * FROM salones WHERE id = ?', [id])
             if (!actual) { descartarSubida(req); return res.redirect('/catalogos/salones') }
         }
-        const { errores, datos, piezas } = await leerSalon(req, id || 0)
+        const { errores, datos, piezas, costo } = await leerSalon(req, id || 0)
         if (errores.length) {
             descartarSubida(req)
             const cantidades = {}
@@ -127,7 +131,10 @@ exports.guardarSalon = async (req, res, next) => {
         await conn.beginTransaction()
         let salonId = id
         if (id) await conn.query('UPDATE salones SET ? WHERE id = ?', [datos, id])
-        else { const [r] = await conn.query('INSERT INTO salones SET ?', [datos]); salonId = r.insertId }
+        else {
+            const [r] = await conn.query('INSERT INTO salones SET ?', [datos]); salonId = r.insertId
+            await gastos.registrar(conn, { concepto: 'compra_salon', monto: costo, salonId, descripcion: `Salón ${datos.nombre}` }, req.usuario.id)
+        }
         await conn.query('DELETE FROM salon_mobiliario WHERE salon_id = ?', [salonId])
         if (piezas.length) {
             await conn.query('INSERT INTO salon_mobiliario (salon_id, mobiliario_id, cantidad) VALUES ?', [piezas.map(p => [salonId, ...p])])
@@ -204,11 +211,14 @@ async function leerBrincolin(req, id = 0) {
     if (!datos.estado) errores.push('Elige un estado válido.')
     if (datos.descripcion && datos.descripcion.length > 255) errores.push('La descripción es muy larga.')
     if (req.errorSubida) errores.push(req.errorSubida)
+    // al crearlo se pregunta cuánto costó (se resta de administración)
+    const costo = id ? 0 : gastos.leerCosto(b.costo_compra)
+    if (costo === null) errores.push('Escribe cuánto costó el brincolín (0 si no costó nada).')
     if (!errores.length) {
         const [dup] = await conexion.query('SELECT id FROM brincolines WHERE nombre = ? AND id <> ?', [datos.nombre, id])
         if (dup.length) errores.push('Ya existe un brincolín con ese nombre.')
     }
-    return { errores, datos }
+    return { errores, datos, costo }
 }
 
 exports.formBrincolin = async (req, res, next) => {
@@ -235,7 +245,7 @@ exports.guardarBrincolin = async (req, res, next) => {
             ;[[actual]] = id ? await conexion.query('SELECT * FROM brincolines WHERE id = ?', [id]) : [[null]]
             if (!actual) { descartarSubida(req); return res.redirect('/catalogos/brincolines') }
         }
-        const { errores, datos } = await leerBrincolin(req, id || 0)
+        const { errores, datos, costo } = await leerBrincolin(req, id || 0)
         if (errores.length) {
             descartarSubida(req)
             return res.status(400).render('catalogos/brincolines/form', {
@@ -245,7 +255,15 @@ exports.guardarBrincolin = async (req, res, next) => {
         }
         datos.imagen_id = (await imagenDelFormulario(req, datos.nombre)) || (actual ? actual.imagen_id : null)
         if (id) await conexion.query('UPDATE brincolines SET ? WHERE id = ?', [datos, id])
-        else await conexion.query('INSERT INTO brincolines SET ?', [datos])
+        else {
+            const conn = await conexion.getConnection()
+            try {
+                await conn.beginTransaction()
+                const [r] = await conn.query('INSERT INTO brincolines SET ?', [datos])
+                await gastos.registrar(conn, { concepto: 'compra_brincolin', monto: costo, brincolinId: r.insertId, descripcion: `Brincolín ${datos.nombre}` }, req.usuario.id)
+                await conn.commit()
+            } catch (e) { await conn.rollback(); throw e } finally { conn.release() }
+        }
         res.redirect('/catalogos/brincolines?ok=guardado')
     } catch (e) { next(e) }
 }

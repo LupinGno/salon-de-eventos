@@ -52,11 +52,12 @@ async function conCambios(articulos) {
 async function colaCocina() {
     const [articulos] = await conexion.query(`
         SELECT a.id, a.comanda_id, a.descripcion, a.piezas, a.estado, ${CANCELACION_PENDIENTE},
-               c.folio, c.para_llevar, c.cliente_nombre, c.creada_en, m.numero AS mesa,
+               c.folio, cu.para_llevar, c.cliente_nombre, c.creada_en, m.numero AS mesa,
                TIMESTAMPDIFF(MINUTE, c.creada_en, NOW()) AS minutos
           FROM comanda_articulos a
           JOIN comandas c ON c.id = a.comanda_id
-          LEFT JOIN mesas m ON m.id = c.mesa_id
+          JOIN cuentas cu ON cu.id = c.cuenta_id
+          LEFT JOIN mesas m ON m.id = cu.mesa_id
          WHERE a.va_a_cocina = 1 AND a.estado IN ('pendiente', 'en_preparacion') AND c.estado = 'pagada'
          ORDER BY c.creada_en, c.id, a.id`)
     return conCambios(articulos)
@@ -65,11 +66,12 @@ async function colaCocina() {
 async function paraEntregar() {
     const [articulos] = await conexion.query(`
         SELECT a.id, a.comanda_id, a.descripcion, a.piezas, a.estado, a.lista_en, ${CANCELACION_PENDIENTE},
-               c.folio, c.para_llevar, c.cliente_nombre, c.creada_en, m.numero AS mesa,
+               c.folio, cu.para_llevar, c.cliente_nombre, c.creada_en, m.numero AS mesa,
                TIMESTAMPDIFF(MINUTE, a.lista_en, NOW()) AS minutos
           FROM comanda_articulos a
           JOIN comandas c ON c.id = a.comanda_id
-          LEFT JOIN mesas m ON m.id = c.mesa_id
+          JOIN cuentas cu ON cu.id = c.cuenta_id
+          LEFT JOIN mesas m ON m.id = cu.mesa_id
          WHERE a.estado = 'lista' AND c.estado = 'pagada'
          ORDER BY a.lista_en, c.id, a.id`)
     const comandas = await conCambios(articulos)
@@ -106,11 +108,18 @@ function resumen(descripciones) {
     return [...cuenta].map(([d, n]) => `${n} x ${d}`).join(', ').slice(0, 500)
 }
 
+// avisos con su folio y destino 
+const AVISOS = `SELECT ar.*, c.folio, IF(cu.para_llevar, 'PARA LLEVAR', CONCAT('Mesa ', m.numero)) AS destino
+                  FROM avisos_recepcion ar
+                  JOIN comandas c ON c.id = ar.comanda_id
+                  JOIN cuentas cu ON cu.id = c.cuenta_id
+                  LEFT JOIN mesas m ON m.id = cu.mesa_id`
+
 // guarda el aviso a recepción con número de comanda y contenido
 async function crearAviso(db, comandaId, articuloIds, usuarioId) {
     const [[c]] = await db.query(
-        `SELECT c.id, c.folio, c.para_llevar, m.numero AS mesa
-           FROM comandas c LEFT JOIN mesas m ON m.id = c.mesa_id WHERE c.id = ?`, [comandaId])
+        `SELECT c.id, c.folio, cu.para_llevar, m.numero AS mesa
+           FROM comandas c JOIN cuentas cu ON cu.id = c.cuenta_id LEFT JOIN mesas m ON m.id = cu.mesa_id WHERE c.id = ?`, [comandaId])
     const [arts] = await db.query('SELECT descripcion FROM comanda_articulos WHERE id IN (?) ORDER BY id', [articuloIds])
     const [[{ faltan }]] = await db.query(
         "SELECT COUNT(*) AS faltan FROM comanda_articulos WHERE comanda_id = ? AND estado IN ('pendiente','en_preparacion')", [comandaId])
@@ -120,10 +129,11 @@ async function crearAviso(db, comandaId, articuloIds, usuarioId) {
         contenido: resumen(arts.map(a => a.descripcion)),
         parcial: faltan > 0 ? 1 : 0,
     }
+    // el folio y el destino no se guardan
     const [r] = await db.query(
-        'INSERT INTO avisos_recepcion (comanda_id, folio, destino, contenido, parcial, creado_por) VALUES (?, ?, ?, ?, ?, ?)',
-        [aviso.comanda_id, aviso.folio, aviso.destino, aviso.contenido, aviso.parcial, usuarioId || null])
-    const [[fila]] = await db.query('SELECT * FROM avisos_recepcion WHERE id = ?', [r.insertId])
+        'INSERT INTO avisos_recepcion (comanda_id, contenido, parcial, creado_por) VALUES (?, ?, ?, ?)',
+        [aviso.comanda_id, aviso.contenido, aviso.parcial, usuarioId || null])
+    const [[fila]] = await db.query(`${AVISOS} WHERE ar.id = ?`, [r.insertId])
     return fila
 }
 
@@ -146,7 +156,7 @@ async function cambiarEstado(articuloId, nuevo, usuarioId) {
     const db = await conexion.getConnection()
     try {
         await db.beginTransaction()
-        // update
+        // update :P
         const params = usaUsuario(nuevo) ? [nuevo, usuarioId || null, articuloId, DESDE[nuevo]] : [nuevo, articuloId, DESDE[nuevo]]
         const [r] = await db.query(
             `UPDATE comanda_articulos a JOIN comandas c ON c.id = a.comanda_id
@@ -201,9 +211,9 @@ async function cambiarEstadoComanda(comandaId, nuevo, usuarioId) {
 // avisos que recepción todavía no atiende
 async function avisosPendientes() {
     const [filas] = await conexion.query(
-        `SELECT * FROM avisos_recepcion
-          WHERE visto_en IS NULL AND creado_en >= NOW() - INTERVAL 12 HOUR
-          ORDER BY creado_en, id LIMIT 50`)
+        `${AVISOS}
+          WHERE ar.visto_en IS NULL AND ar.creado_en >= NOW() - INTERVAL 12 HOUR
+          ORDER BY ar.creado_en, ar.id LIMIT 50`)
     return filas
 }
 
@@ -216,7 +226,7 @@ async function marcarAvisoVisto(id, usuarioId) {
 // control de pendientes del día 
 async function controlPendientes() {
     const [filas] = await conexion.query(`
-        SELECT c.id, c.folio, c.para_llevar, c.cliente_nombre, c.creada_en, m.numero AS mesa,
+        SELECT c.id, c.folio, cu.para_llevar, c.cliente_nombre, c.creada_en, m.numero AS mesa,
                SUM(a.estado <> 'cancelada')                         AS total,
                SUM(a.estado = 'entregada')                          AS entregados,
                SUM(a.estado = 'lista')                              AS listos,
@@ -224,7 +234,8 @@ async function controlPendientes() {
                TIMESTAMPDIFF(MINUTE, c.creada_en, NOW())            AS minutos
           FROM comandas c
           JOIN comanda_articulos a ON a.comanda_id = c.id
-          LEFT JOIN mesas m ON m.id = c.mesa_id
+          JOIN cuentas cu ON cu.id = c.cuenta_id
+          LEFT JOIN mesas m ON m.id = cu.mesa_id
          WHERE c.estado = 'pagada' AND DATE(c.creada_en) = CURDATE()
          GROUP BY c.id
         HAVING entregados < total
@@ -249,11 +260,12 @@ async function controlPendientes() {
 async function entregadasHoy() {
     const [filas] = await conexion.query(`
         SELECT a.id, a.descripcion, a.va_a_cocina, a.lista_en, a.entregado_en,
-               c.folio, c.para_llevar, m.numero AS mesa, u.nombre AS entrego,
+               c.folio, cu.para_llevar, m.numero AS mesa, u.nombre AS entrego,
                TIMESTAMPDIFF(MINUTE, c.creada_en, a.entregado_en) AS espera
           FROM comanda_articulos a
           JOIN comandas c ON c.id = a.comanda_id
-          LEFT JOIN mesas m ON m.id = c.mesa_id
+          JOIN cuentas cu ON cu.id = c.cuenta_id
+          LEFT JOIN mesas m ON m.id = cu.mesa_id
           LEFT JOIN usuarios u ON u.id = a.entregado_por
          WHERE a.estado = 'entregada' AND DATE(a.entregado_en) = CURDATE()
          ORDER BY a.entregado_en DESC, a.id DESC

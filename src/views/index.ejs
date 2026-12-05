@@ -21,6 +21,37 @@
 </div>
 <% } %>
 
+<% if (typeof pagos !== 'undefined' && pagos && (pagos.vencidas.length || pagos.porVencer.length)) { %>
+<!-- reservas de salón que deben la liquidación -->
+<section class="card border-0 shadow-sm mb-4 <%= pagos.vencidas.length ? 'border-danger' : '' %>" id="avisos-pago">
+  <div class="card-body p-4">
+    <h2 class="h6 text-uppercase texto-seccion mb-3"><i class="bi bi-alarm"></i> Pagos de salón pendientes</h2>
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0">
+        <thead><tr><th>Reserva</th><th>Evento</th><th>Cliente</th><th>Límite de pago</th><th class="text-end">Debe</th><th></th></tr></thead>
+        <tbody>
+          <% [...pagos.vencidas, ...pagos.porVencer].forEach(p => { %>
+          <tr>
+            <td class="text-nowrap"><strong><%= p.folio %></strong> · <%= p.salon %></td>
+            <td class="text-nowrap"><%= f.fechaCorta(p.fecha_evento) %></td>
+            <td><%= p.cliente %><% if (p.telefono) { %> <span class="small text-body-secondary">(<%= p.telefono %>)</span><% } %></td>
+            <td class="text-nowrap">
+              <% if (p.vencida) { %><span class="badge text-bg-danger">Venció</span> <%= f.fechaCorta(p.fecha_limite_pago) %>
+              <% } else if (p.dias_restantes === 0) { %><span class="badge text-bg-warning">Vence hoy</span>
+              <% } else { %><span class="badge text-bg-warning">En <%= p.dias_restantes %> día(s)</span> <%= f.fechaCorta(p.fecha_limite_pago) %><% } %>
+            </td>
+            <td class="text-end fw-semibold"><%= f.dinero(p.saldo) %></td>
+            <td class="text-end"><a href="/salones/reservas/<%= p.id %>" class="btn btn-sm btn-outline-primary text-nowrap"><%= p.vencida ? 'Cobrar o cancelar' : 'Ver' %></a></td>
+          </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <% if (pagos.vencidas.length) { %><p class="small text-body-secondary mb-0 mt-2">Sin liquidar no se entrega el salón. Si ya no va a pagar, cancela la reserva: se devuelve solo la cuota.</p><% } %>
+  </div>
+</section>
+<% } %>
+
 <h2 class="h6 text-uppercase text-body-secondary mb-3">Tus módulos</h2>
 <div class="row g-3">
     <% menu.forEach(m => { %>

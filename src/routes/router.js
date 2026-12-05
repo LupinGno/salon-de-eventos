@@ -52,6 +52,10 @@ const MENSAJES = {
     'dano-reportado-rentas': 'Daño registrado. Sus rentas próximas quedaron en "Fallas por resolver" para que el cliente elija.',
     reparado: 'El brincolín regresó de reparación y pasó a Limpieza.',
     revisado: 'Revisión guardada.',
+    'revisado-garantia': 'Brincolín limpio y disponible. La garantía se devolvió a quien pagó, por el mismo medio: búscala en Movimientos como devolución.',
+    'revisado-sin-garantia': 'Brincolín limpio y disponible. No había garantía por devolver: no venía de una renta con garantía retenida (por ejemplo, regresó de reparación).',
+    'descuento-nomina': 'Descuento de nómina registrado: ya se restó de lo que debe el empleado.',
+    'revisado-danos': 'Brincolín a reparación. La garantía no se devuelve y las rentas próximas quedaron por resolver.',
     'salon-recibido': 'Salón recibido: pasa a Limpieza, que decide la cuota.',
     'turno-abierto': 'Caja abierta con su fondo inicial.',
     'extra-registrado': 'Movimiento registrado en la caja. Si es una salida de un cajero, espera la aprobación del administrador.',
@@ -61,6 +65,7 @@ const MENSAJES = {
     'salida-rechazada': 'Salida rechazada: no se descontó nada.',
     'reserva-liquidada': 'Renta liquidada: ya se puede entregar el salón el día del evento.',
     'alimentos-cancelados': 'Alimentos cancelados. Si hubo devolución, aparece en los pagos con el medio y la persona.',
+    'reserva-cancelada': 'Reserva cancelada: se devolvió solo la cuota de garantía, a quien pagó y por el mismo medio. Lo abonado a la renta no se devuelve.',
     'salon-entregado': 'Salón entregado al responsable.',
     'danos-cobrados': 'Cargo por daños cobrado al responsable.',
     'cancelacion-solicitada': 'Solicitud enviada: un administrador debe aprobarla.',
@@ -96,7 +101,9 @@ router.get('/logout', authController.logout)
 router.get('/', autenticado, async (req, res, next) => {
     try {
         const stockBajo = req.usuario.modulos.includes('catalogos') ? await require('../controllers/inventarioService').alertas() : []
-        res.render('index', { titulo: 'Inicio', stockBajo })
+        // reservas que deben la liquidación: vencidas y por vencer
+        const pagos = req.usuario.modulos.includes('salones') ? await require('../controllers/reservasService').avisosPago() : null
+        res.render('index', { titulo: 'Inicio', stockBajo, pagos })
     } catch (e) { next(e) }
 })
 
@@ -140,6 +147,7 @@ router.get('/salones/reservas', enSalones, reservasCtl.lista)
 router.get('/salones/reservas/:id', enSalones, reservasCtl.detalle)
 router.post('/salones/reservas/:id/liquidar', enSalones, reservasCtl.liquidar)
 router.post('/salones/reservas/:id/cancelar-alimentos', enSalones, reservasCtl.cancelarAlimentos)
+router.post('/salones/reservas/:id/cancelar', enSalones, reservasCtl.cancelar)
 router.post('/salones/reservas/:id/entregar', enSalones, reservasCtl.entregar)
 router.post('/salones/reservas/:id/recibir', enSalones, reservasCtl.recibir)
 router.post('/salones/reservas/:id/cobrar-danos', enSalones, reservasCtl.cobrarDanos)
@@ -178,6 +186,8 @@ router.post('/cajas/horario', soloAdmin, cajasCtl.guardarHorario)
 router.post('/cajas/horario/excepcion', soloAdmin, cajasCtl.forzarHorario)
 router.post('/cajas/horario/excepcion/:id/eliminar', soloAdmin, cajasCtl.quitarExcepcion)
 router.get('/cajas/bitacora', soloAdmin, cajasCtl.bitacora)
+router.get('/cajas/prestamos', soloAdmin, cajasCtl.prestamos)
+router.post('/cajas/prestamos/nomina', soloAdmin, cajasCtl.descontarNomina)
 router.get('/cajas/aprobaciones', soloAdmin, cajasCtl.aprobaciones)
 router.post('/cajas/extras/:id/aprobar', soloAdmin, cajasCtl.aprobarExtra)
 router.post('/cajas/extras/:id/rechazar', soloAdmin, cajasCtl.rechazarExtra)

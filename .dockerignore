@@ -1,0 +1,7 @@
+node_modules
+pruebas
+base_de_datos
+.git
+src/env/.env
+src/public/uploads/*
+*.log

@@ -120,7 +120,7 @@ const accionEquipo = (fn, ok) => async (req, res, next) => {
     }
 }
 exports.reportarDano = accionEquipo((id, b, u) => brincolines.reportarDano(id, b, u), 'dano-reportado')
-exports.reparado = accionEquipo((id, b, u) => brincolines.terminarReparacion(id, u), 'reparado')
+exports.reparado = accionEquipo((id, b, u) => brincolines.terminarReparacion(id, b, u), 'reparado')
 
 const enviarPdf = (res, archivo, nombre) => {
     res.set('Content-Type', 'application/pdf')
@@ -128,7 +128,7 @@ const enviarPdf = (res, archivo, nombre) => {
     res.send(archivo)
 }
 
-// US-57: contrato firmado
+//contrato firmado
 exports.contrato = async (req, res, next) => {
     try {
         const k = await brincolines.contrato(req.params.id)

@@ -234,12 +234,12 @@ async function crearReserva(datos, usuario) {
             [r.nombre, r.ine, r.fecha_nacimiento, r.celular, r.direccion, personas.firma])
         const [res] = await db.query(
             `INSERT INTO reservas_salon (salon_id, cliente_id, responsable_id, usuario_id, fecha_evento, personas, con_alimentos, fiesta_menores,
-                                         precio_renta, total_alimentos, precio_total, anticipo, fecha_limite_pago, cuota_garantia, medio_pago,
+                                         precio_renta, total_alimentos, anticipo, fecha_limite_pago, cuota_garantia, medio_pago,
                                          tyc_aceptados_en, estado)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), ?)`,
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), ?)`,
             [salonId, cli.insertId, resp.insertId, usuario.id, consulta.fecha, consulta.personas, consulta.conAlimentos ? 1 : 0,
              si(datos.fiesta_menores) ? 1 : 0,
-             k.renta, k.alimentos, k.precio, k.pago_renta, k.fecha_limite, k.cuota, pago.medio, k.pago_total ? 'liquidada' : 'apartada'])
+             k.renta, k.alimentos, k.pago_renta, k.fecha_limite, k.cuota, pago.medio, k.pago_total ? 'liquidada' : 'apartada'])
         const reservaId = res.insertId
 
         for (const id of elegidos) await db.query('INSERT INTO reserva_brincolines (reserva_id, brincolin_id) VALUES (?, ?)', [reservaId, id])
@@ -337,6 +337,7 @@ async function detalleReserva(id, db = conexion, opciones = {}) {
         liquidar: r.estado === 'apartada' && r.saldo > 0,
         cancelarAlimentos: Boolean(r.con_alimentos) && !r.alimentos_cancelados_en && ['apartada', 'liquidada'].includes(r.estado) && r.hoy < r.fecha_evento,
         entregar: ['apartada', 'liquidada'].includes(r.estado) && r.es_hoy,
+        cancelar: ['apartada', 'liquidada'].includes(r.estado),
         recibir: r.estado === 'en_curso',
         cobrarDanos: r.cargo_pendiente > 0
     }
@@ -344,6 +345,20 @@ async function detalleReserva(id, db = conexion, opciones = {}) {
 }
 
 // Lista con filtro
+async function avisosPago(dias = 3) {
+    const [filas] = await conexion.query(`
+        SELECT * FROM (
+            SELECT r.id, r.fecha_evento, r.fecha_limite_pago, s.nombre AS salon, c.nombre AS cliente, c.telefono,
+                   r.fecha_limite_pago < CURDATE() AS vencida, DATEDIFF(r.fecha_limite_pago, CURDATE()) AS dias_restantes,
+                   r.precio_total - COALESCE((SELECT SUM(pr.monto) FROM pagos_reserva pr
+                                               WHERE pr.reserva_id = r.id AND pr.concepto IN ('apartado','pago_total','liquidacion','reembolso_alimentos')), 0) AS saldo
+              FROM reservas_salon r JOIN salones s ON s.id = r.salon_id JOIN clientes c ON c.id = r.cliente_id
+             WHERE r.estado = 'apartada' AND r.fecha_limite_pago <= DATE_ADD(CURDATE(), INTERVAL ? DAY)
+        ) x WHERE x.saldo > 0 ORDER BY x.fecha_limite_pago, x.salon`, [dias])
+    filas.forEach(f => { f.saldo = Number(f.saldo); f.vencida = Boolean(f.vencida); f.folio = folio(f.id) })
+    return { vencidas: filas.filter(f => f.vencida), porVencer: filas.filter(f => !f.vencida) }
+}
+
 async function listaReservas(filtro = 'proximas') {
     const condiciones = {
         proximas: "((r.fecha_evento >= CURDATE() AND r.estado IN ('apartada', 'liquidada', 'en_curso')) OR r.estado = 'en_revision')",
@@ -424,11 +439,32 @@ async function cancelarAlimentos(id, motivo, usuario) {
         if (devolver > 0) await registrarPago(db, r, usuario.id, 'reembolso_alimentos', -devolver, r.medio_pago, r.cliente_nombre)
         const pagadoDespues = redondear(r.pagado_renta - devolver)
         await db.query("UPDATE reserva_alimentos SET estado = 'cancelado' WHERE reserva_id = ?", [r.id])
+        // sin alimentos, el precio total queda en solo la renta
         await db.query(
-            `UPDATE reservas_salon SET precio_total = ?, con_alimentos = 0, alimentos_cancelados_en = NOW(), motivo_alimentos = ?,
+            `UPDATE reservas_salon SET con_alimentos = 0, alimentos_cancelados_en = NOW(), motivo_alimentos = ?,
                     estado = IF(estado = 'apartada' AND ? >= ?, 'liquidada', estado)
-              WHERE id = ?`, [nuevoPrecio, motivo, pagadoDespues, nuevoPrecio, r.id])
+              WHERE id = ?`, [motivo, pagadoDespues, nuevoPrecio, r.id])
         return { devuelto: devolver, medio: r.medio_pago, a: r.cliente_nombre }
+    })
+}
+
+// cancelar la reserva
+async function cancelarReserva(id, motivo, usuario) {
+    motivo = texto(motivo)
+    if (motivo.length < 5 || motivo.length > 255) throw new ErrorNegocio('Escribe el motivo de la cancelación (5 a 255 caracteres).', 422)
+    return conReserva(id, async (db, r) => {
+        if (!r.puede.cancelar) throw new ErrorNegocio(`Esta reserva no se puede cancelar: está ${r.estado_texto.toLowerCase()}.`, 409)
+        let devuelto = 0
+        if (r.estado_cuota === 'retenida' && r.cuota_garantia > 0) {
+            devuelto = r.cuota_garantia
+            await registrarPago(db, r, usuario.id, 'devolucion_cuota', -devuelto, r.medio_cuota, r.cliente_nombre)
+        }
+        await db.query("UPDATE reserva_alimentos SET estado = 'cancelado' WHERE reserva_id = ?", [r.id])
+        await db.query(
+            `UPDATE reservas_salon SET estado = 'cancelada', estado_cuota = IF(? > 0, 'devuelta', estado_cuota),
+                    cancelada_en = NOW(), cancelada_por = ?, motivo_cancelacion = ? WHERE id = ?`,
+            [devuelto, usuario.id, motivo, r.id])
+        return { devuelto, medio: r.medio_cuota, a: r.cliente_nombre, retenido: r.pagado_renta }
     })
 }
 
@@ -527,6 +563,6 @@ async function comprobante(id) {
 
 module.exports = {
     CAJA_SALONES, MEDIOS_PAGO, CONCEPTOS, terminos, folio, menuEventos, armarAlimentos, brincolinesLibres, validarPersonas,
-    crearReserva, detalleReserva, listaReservas, liquidar, cancelarAlimentos, entregarSalon, recibirSalon, leerRevisionSalon, revisarSalon, cobrarDanos,
+    crearReserva, detalleReserva, listaReservas, avisosPago, liquidar, cancelarAlimentos, cancelarReserva, entregarSalon, recibirSalon, leerRevisionSalon, revisarSalon, cobrarDanos,
     contrato, comprobante, datosPdf
 }

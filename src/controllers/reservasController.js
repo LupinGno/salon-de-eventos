@@ -84,6 +84,7 @@ const accion = (fn, ok) => async (req, res, next) => {
 }
 exports.liquidar = accion((id, b, u) => reservas.liquidar(id, b, u), 'reserva-liquidada')
 exports.cancelarAlimentos = accion((id, b, u) => reservas.cancelarAlimentos(id, b.motivo, u), 'alimentos-cancelados')
+exports.cancelar = accion((id, b, u) => reservas.cancelarReserva(id, b.motivo, u), 'reserva-cancelada')
 exports.entregar = accion((id, b, u) => reservas.entregarSalon(id, b, u), 'salon-entregado')
 exports.recibir = accion((id, b, u) => reservas.recibirSalon(id, b, u), 'salon-recibido')
 exports.cobrarDanos = accion((id, b, u) => reservas.cobrarDanos(id, b, u), 'danos-cobrados')

@@ -2,7 +2,7 @@
 
 <div class="pt-4 pb-2 mb-3 border-bottom">
   <h1 class="h3 mb-0">Horario de cajas</h1>
-  <p class="text-body-secondary mb-0">Quién atiende cada caja cada día. Una persona solo puede tener una caja por día: no puede estar en dos sitios a la vez.</p>
+  <p class="text-body-secondary mb-0">Quién atiende cada caja cada día. Una persona solo puede tener una caja por día: no puede estar en dos sitios a la vez. Cada caja puede tener turno y relevo: uno cierra su turno con su corte y el otro abre el suyo.</p>
 </div>
 
 <%- include('_nav') %>
@@ -19,14 +19,16 @@
             <% dias.forEach(dia => { %>
             <tr class="<%= dia === diaHoy ? 'table-active' : '' %>">
               <td class="fw-semibold text-nowrap"><%= diasTexto[dia] %><% if (dia === diaHoy) { %> <span class="badge text-bg-primary">hoy</span><% } %></td>
-              <% cajas.forEach(c => { const asignado = grid[dia][c.id] %>
+              <% cajas.forEach(c => { const asignados = grid[dia][c.id] %>
               <td>
-                <select name="asig_<%= dia %>_<%= c.id %>" class="form-select form-select-sm">
-                  <option value="">— sin asignar —</option>
+                <% [['1', 'Turno'], ['2', 'Relevo']].forEach(([n, etiqueta], i) => { const asignado = asignados[i] %>
+                <select name="asig_<%= dia %>_<%= c.id %>_<%= n %>" class="form-select form-select-sm <%= i ? '' : 'mb-1' %>" aria-label="<%= etiqueta %> de <%= c.nombre %> el <%= diasTexto[dia] %>">
+                  <option value="">— <%= i ? 'sin relevo' : 'sin asignar' %> —</option>
                   <% empleados.forEach(e => { %>
                   <option value="<%= e.id %>" <%= asignado && asignado.usuario_id === e.id ? 'selected' : '' %>><%= e.nombre %> (<%= e.rol %>)</option>
                   <% }) %>
                 </select>
+                <% }) %>
               </td>
               <% }) %>
             </tr>

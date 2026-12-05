@@ -5,6 +5,7 @@ const { ErrorNegocio } = require('./menuService')
 const { validarPago } = require('./cajaService')
 const salones = require('./salonesService')
 const pdf = require('./ticketPdf')
+const gastos = require('./gastosService')
 
 const CAJA_BRINCOLINES = 3          
 const MARGEN_ESPACIO = 1            
@@ -22,7 +23,7 @@ const CONCEPTOS = {
     reembolso_renta: 'Reembolso de la renta', diferencia_cambio: 'Diferencia por cambio', cobro_cambio: 'Cobro por cambio'
 }
 
-// echa que se consulta o se renta
+// fecha que se consulta o se renta
 async function leerFecha(valor) {
     const fecha = String(valor || '').trim()
     const hoy = await salones.hoyBD()
@@ -277,7 +278,7 @@ const registrarPago = (db, r, usuarioId, concepto, monto, medio, persona, extra 
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [r.id, CAJA_BRINCOLINES, usuarioId, concepto, monto, medio, extra.recibido ?? null, extra.cambio ?? 0, extra.referencia ?? null, persona])
 
-// US-55/56: el día de la renta el personal revisa el sitio y lo instala
+// revision dia de  renta
 async function instalar(id, datos, usuario) {
     datos = datos || {}
     return conRenta(id, async (db, r) => {
@@ -363,7 +364,8 @@ async function equipo() {
                (SELECT COUNT(*) FROM rentas_brincolin r WHERE r.brincolin_id = b.id AND r.estado = 'reservada' AND r.fecha >= CURDATE()) AS proximas,
                (SELECT COUNT(*) FROM incidencias x WHERE x.brincolin_id = b.id AND x.accion = 'pendiente') AS pendientes
           FROM brincolines b LEFT JOIN imagenes i ON i.id = b.imagen_id
-         ORDER BY b.estado = 'baja', b.nombre`)
+         WHERE b.estado <> 'baja'   -- los dados de baja ya no son equipo
+         ORDER BY b.nombre`)
     return filas
 }
 
@@ -391,7 +393,10 @@ async function reportarDano(brincolinId, datos, usuario) {
 }
 
 // Regresa de reparación pasa a Limpieza para revisarlo 
-async function terminarReparacion(brincolinId, usuario) {
+async function terminarReparacion(brincolinId, datos, usuario) {
+    // cuánto costó la reparación: se resta de administración, no de una caja
+    const costo = gastos.leerCosto((datos || {}).costo)
+    if (costo === null) throw new ErrorNegocio('Escribe cuánto costó la reparación (0 si no costó nada).', 422)
     const db = await conexion.getConnection()
     try {
         await db.beginTransaction()
@@ -400,8 +405,9 @@ async function terminarReparacion(brincolinId, usuario) {
         if (b.estado !== 'en_reparacion') throw new ErrorNegocio('Ese brincolín no está en reparación.', 409)
         await db.query("UPDATE brincolines SET estado = 'en_limpieza' WHERE id = ?", [b.id])
         await db.query("INSERT INTO tareas_limpieza (tipo, brincolin_id, origen, creada_por) VALUES ('brincolin', ?, 'Regresó de reparación', ?)", [b.id, usuario.id])
+        await gastos.registrar(db, { concepto: 'reparacion_brincolin', monto: costo, brincolinId: b.id, descripcion: `Reparación de ${b.nombre}` }, usuario.id)
         await db.commit()
-        return { estado: 'en_limpieza' }
+        return { estado: 'en_limpieza', costo }
     } catch (e) {
         await db.rollback(); throw e
     } finally { db.release() }

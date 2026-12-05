@@ -23,8 +23,11 @@ const m = r.mobiliario
 <%- include('_nav') %>
 <%- include('../partials/errores', { errores }) %>
 
+<% if (r.estado === 'cancelada') { %>
+<div class="alert alert-secondary"><i class="bi bi-x-circle"></i> Reserva cancelada<%= r.motivo_cancelacion ? `: ${r.motivo_cancelacion}` : '' %>. Solo se devolvió la cuota de garantía; lo abonado a la renta se quedó.</div>
+<% } %>
 <% if (r.vencida) { %>
-<div class="alert alert-danger"><i class="bi bi-alarm"></i> El pago venció el <%= r.fecha_limite_texto %>: faltan <strong><%= f.dinero(r.saldo) %></strong>. Sin liquidar no se entrega el salón.</div>
+<div class="alert alert-danger"><i class="bi bi-alarm"></i> El pago venció el <%= r.fecha_limite_texto %>: faltan <strong><%= f.dinero(r.saldo) %></strong>. Sin liquidar no se entrega el salón. Si ya no va a pagar, cancela la reserva: se devuelve solo la cuota.</div>
 <% } else if (r.estado === 'apartada') { %>
 <div class="alert alert-warning"><i class="bi bi-hourglass-split"></i> Faltan <strong><%= f.dinero(r.saldo) %></strong>; se liquida a más tardar el <strong><%= r.fecha_limite_texto %></strong>.</div>
 <% } %>
@@ -189,6 +192,24 @@ const m = r.mobiliario
         <p class="small text-body-secondary">Lo paga el responsable, <%= r.responsable_nombre %>.</p>
         <%- include('_pago', { prefijo: 'danos', monto: r.cargo_pendiente }) %>
         <button class="btn btn-marca w-100 mt-3">Cobrar cargo</button>
+      </div>
+    </form>
+    <% } %>
+
+    <% if (r.puede.cancelar) { %>
+    <!-- cancelar la reserva: solo regresa la cuota, lo abonado se queda -->
+    <form method="post" action="/salones/reservas/<%= r.id %>/cancelar" class="card border-0 shadow-sm <%= r.vencida ? 'border-danger' : '' %>"
+          data-preguntar="Se cancela la reserva <%= r.folio %>. Se devuelven <%= f.dinero(r.estado_cuota === 'retenida' ? r.cuota_garantia : 0) %> de la cuota a <%= r.cliente_nombre %> en <%= medios[r.medio_cuota] %>. Lo abonado (<%= f.dinero(r.pagado_renta) %>) no se devuelve.">
+      <div class="card-body p-4">
+        <h2 class="h6 text-uppercase texto-seccion mb-2"><i class="bi bi-calendar-x"></i> Cancelar reserva</h2>
+        <p class="small text-body-secondary mb-2">Si no liquidó o el cliente ya no la quiere. La fecha y los brincolines quedan libres.</p>
+        <ul class="small mb-3 ps-3">
+          <li>Se devuelve la cuota: <strong><%= f.dinero(r.estado_cuota === 'retenida' ? r.cuota_garantia : 0) %></strong> a <%= r.cliente_nombre %> en <%= medios[r.medio_cuota] %></li>
+          <li>No se devuelve lo abonado a la renta: <strong><%= f.dinero(r.pagado_renta) %></strong></li>
+        </ul>
+        <label class="form-label small mb-1" for="cancelar-motivo">Motivo</label>
+        <input id="cancelar-motivo" name="motivo" maxlength="255" class="form-control mb-3" required placeholder="No liquidó a tiempo">
+        <button class="btn btn-outline-danger w-100">Cancelar reserva</button>
       </div>
     </form>
     <% } %>
